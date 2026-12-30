@@ -143,6 +143,28 @@ def kling():
     return {"plan": plan, "ranking": cands, "models": {"kling 4.5 preview": {"credits_per_sec": cps, "yuan_per_sec": cps * plan["yuan_per_credit"] if cps else None, "member_discount_present": False}}}
 
 
+def workrally():
+    """特例：积分单价直接采用性价比最高档位卡片上显示的「低至 X 元/积分」；模型积分来自 Billing/Pricing（1080P 5 秒报价）。"""
+    d = load("workrally.json")
+    if not d:
+        return None
+    plans = [p for p in d.get("plans", []) if p.get("low_price_per_credit")]
+    if not plans:
+        return None
+    plans.sort(key=lambda p: p["low_price_per_credit"])
+    best = plans[0]
+    models = {}
+    for label, m in (d.get("models") or {}).items():
+        c5 = m.get("credits_per_5s")
+        cps = c5 / 5 if c5 else None
+        models[label] = {"credits_per_sec": cps, "yuan_per_sec": cps * best["low_price_per_credit"] if cps else None, "member_discount_present": False}
+    return {"plan": {"id": best["name"], "name": best["name"], "auto_renew": False, "price": best.get("price"), "price_used": best.get("price"), "credits": None,
+                      "yuan_per_credit": best["low_price_per_credit"],
+                      "bonus_status": {"note": "直接采用页面显示的「低至 %s 元/积分」" % best["low_price_per_credit"]}},
+            "ranking": [{"id": p["name"], "name": p["name"], "price": p.get("price"), "credits": None, "yuan_per_credit": p["low_price_per_credit"]} for p in plans],
+            "models": models}
+
+
 def key_metrics(platforms):
     out = {}
     for k, d in platforms.items():
@@ -167,7 +189,7 @@ def read_history():
 
 def main(source):
     platforms = {}
-    for name, fn in (("libtv", libtv), ("jimeng", jimeng), ("kling", kling)):
+    for name, fn in (("libtv", libtv), ("jimeng", jimeng), ("kling", kling), ("workrally", workrally)):
         try:
             r = fn()
             if r:
@@ -191,10 +213,11 @@ def main(source):
     print(" refreshed", now, "| recorded:", source == "auto" or changed, "| history:", len(rows))
     for k, d in platforms.items():
         p = d["plan"]
-        print(f" [{k}] {p.get('name') or p.get('id')} | {p['price']:.0f} 元 | {p['credits']:.0f} | {p['yuan_per_credit']:.6f}")
+        cr = "—" if p.get("credits") is None else f"{p['credits']:.0f}"
+        print(f" [{k}] {p.get('name') or p.get('id')} | {p['price']:.0f} 元 | {cr} | {p['yuan_per_credit']:.6f}")
         for l, m in d["models"].items():
             print(f"     {l}: {m.get('credits_per_sec')} /秒 → {m.get('yuan_per_sec')}")
-    return 0 if len(platforms) == 3 else 1
+    return 0 if len(platforms) >= 3 else 1
 
 
 if __name__ == "__main__":
