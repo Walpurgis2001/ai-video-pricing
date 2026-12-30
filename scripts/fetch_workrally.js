@@ -17,9 +17,9 @@ const PARSE_PLANS = `(() => { const all=[...document.querySelectorAll('*')].filt
     const gi=seg.indexOf('额外加赠会员'); const gift=gi>=0&&/^\\d+\\s*个月$/.test(seg[gi+1]||'')?Number(seg[gi+1]):0;
     plans.push({name:n, price, low_price_per_credit: low?Number(low[1]):null, base_per_month: base, bonus_per_month: bonus, gift_months: gift}); }
   return plans; })()`;
-const PRICING = `async (models) => { const call = async (model, duration) => { const ctx = {model, positive_prompt:"", width:1920, height:1080, resolution:4, duration, enable_sound:true, extra_params:{output_format:"mp4"}, mode:304, ref_images:[], ref_videos:[], ref_audios:[], ref_images_count:0, ref_videos_count:0, ref_audios_count:0, ref_files_count:0, ref_videos_duration:0, ref_audios_duration:0};
+const PRICING = `(async () => { const call = async (model, duration) => { const ctx = {model, positive_prompt:"", width:1920, height:1080, resolution:4, duration, enable_sound:true, extra_params:{output_format:"mp4"}, mode:304, ref_images:[], ref_videos:[], ref_audios:[], ref_images_count:0, ref_videos_count:0, ref_audios_count:0, ref_files_count:0, ref_videos_duration:0, ref_audios_duration:0};
     const r = await fetch('/zenstudio/api/trpc/Billing/Pricing', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({mode:1, items:[{tx_type:'task', biz_type:'solo', context: JSON.stringify(ctx)}]})}); const j = await r.json(); const x = (j.response||{}).results||[]; return x[0] ? {cost: Number(x[0].token_cost), standard: Number(x[0].standard_token_cost)} : null; };
-  const out = {}; for (const [label, model] of Object.entries(models)) { const a = await call(model, 5), b = await call(model, 10); out[label] = {quotes: {5: a, 10: b}, credits_per_5s: a ? a.cost : null}; } return out; }`;
+  const out = {}; for (const [label, model] of Object.entries(${JSON.stringify(MODELS)})) { const a = await call(model, 5), b = await call(model, 10); out[label] = {quotes: {5: a, 10: b}, credits_per_5s: a ? a.cost : null}; } return out; })()`;
 
 (async () => {
   const report = { workrally: {} };
@@ -88,7 +88,7 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
     await page.waitForTimeout(3500);
     const plans = await page.evaluate(PARSE_PLANS);
     report.workrally.plans = plans.map((p) => `${p.name}:${p.low_price_per_credit}`).join(",");
-    const models = await page.evaluate(PRICING, MODELS);
+    const models = await page.evaluate(PRICING);
     report.workrally.models = Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.credits_per_5s]));
     const out = { fetched_at: new Date().toISOString(), plans, models };
     fs.writeFileSync(path.join(RAW, "workrally.json"), JSON.stringify(out));
