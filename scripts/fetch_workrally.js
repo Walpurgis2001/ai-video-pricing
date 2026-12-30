@@ -36,10 +36,14 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
     report.workrally.login_code = user;
     if (user !== 0) throw new Error("login invalid (code " + user + ")");
     // 打开会员弹窗：真实鼠标点击横幅「立即抢购」
-    const banner = page.locator("span", { hasText: /^\s*立即抢购\s*$/ }).first();
-    await banner.click({ timeout: 20000 });
+    const clickByText = async (re) => {
+      const rect = await page.evaluate((src) => { const re = new RegExp(src); const els = [...document.querySelectorAll("button,[role=button],div,span,a")].filter((e) => re.test((e.innerText || "").trim()) && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 5 && e.getBoundingClientRect().height < 80); els.sort((a, b) => a.querySelectorAll("*").length - b.querySelectorAll("*").length); if (!els[0]) return null; const b = els[0].getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, re);
+      if (!rect) throw new Error("element not found: " + re);
+      await page.mouse.move(rect.x, rect.y); await page.mouse.down(); await page.mouse.up();
+    };
+    await clickByText("^立即抢购$");
     await page.waitForTimeout(6000);
-    await page.locator("*", { hasText: /^\s*按年购买\s*$/ }).first().click({ timeout: 15000 });
+    await clickByText("^按年购买$");
     await page.waitForTimeout(3500);
     const plans = await page.evaluate(PARSE_PLANS);
     report.workrally.plans = plans.map((p) => `${p.name}:${p.low_price_per_credit}`).join(",");
