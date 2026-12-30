@@ -59,9 +59,8 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const n = context.issue.number;
-            await github.rest.issues.createComment({ owner, repo, issue_number: n, body: "刷新完成，结果如下（请刷新网页查看）：\n```
-" + process.env.SUMMARY + "
-```" });
+            const body = "刷新完成，结果如下（请刷新网页查看）：\n```\n" + process.env.SUMMARY + "\n```";
+            await github.rest.issues.createComment({ owner, repo, issue_number: n, body });
             await github.rest.issues.update({ owner, repo, issue_number: n, state: "closed" });
       - name: Setup Pages
         uses: actions/configure-pages@v5
