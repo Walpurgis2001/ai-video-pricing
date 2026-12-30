@@ -74,8 +74,11 @@ const PRICING = `(async () => { const call = async (model, duration) => { const 
         try { await clickByText("^立即抢购$"); } catch (e) { report.workrally.last_err = String(e).slice(0, 120); }
         await page.waitForTimeout(6000);
         if (await modalOpen()) return true;
-        await page.waitForTimeout(4000);
+        await page.waitForTimeout(3000);
+        const blank = await page.evaluate(() => (document.body.innerText || "").trim().length < 20);
+        if (blank || !/workrally\.qq\.com/.test(page.url())) { report.workrally.reloaded = (report.workrally.reloaded || 0) + 1; await page.goto("https://workrally.qq.com/", { waitUntil: "domcontentloaded", timeout: 60000 }); await page.waitForTimeout(15000); }
       }
+      report.workrally.url = page.url();
       return false;
     };
     if (!(await openModal())) {
