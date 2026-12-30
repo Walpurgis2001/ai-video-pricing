@@ -60,6 +60,10 @@
   tbody tr:last-child td, tbody tr:last-child th { border-bottom:none; }
   td.best { font-weight:700; }
   .num { font-variant-numeric:tabular-nums; }
+  table.detail { table-layout:fixed; }
+  table.detail th:first-child, table.detail td:first-child { width:22%; }
+  table.detail th:not(:first-child) { width:26%; }
+  table.detail td { word-break:break-word; }
   .up { color:var(--up); } .down { color:var(--down); }
   .tag { display:inline-block; font-size:11.5px; line-height:18px; padding:0 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); margin-left:8px; vertical-align:middle; font-weight:500; }
   .tag.warn { color:var(--warn); border-color:var(--warn); }
@@ -123,7 +127,7 @@
   <div class="grid" id="cards"></div>
 
   <div class="card">
-    <h2>历史趋势（元/秒）</h2>
+    <h2>历史趋势（元/秒，每日最新一次）</h2>
     <div class="checks" id="seriesChecks"></div>
     <svg class="chart" id="chart" viewBox="0 0 1200 320" preserveAspectRatio="none"></svg>
   </div>
@@ -139,10 +143,11 @@
 <script>
 (function () {
   const D = window.PRICING_DATA || { latest: null, history: [] };
-  const PLATFORMS = [["libtv", "LibTV"], ["jimeng", "即梦"], ["kling", "可灵官网"]];
+  const PLATFORMS = [["libtv", "LibTV"], ["jimeng", "即梦官网"], ["kling", "可灵官网"]];
   const PALETTE = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed", "#0891b2"];
   const UNIT = { libtv: "积分", jimeng: "积分", kling: "灵感值" };
   const MODELS = ["sd 2.6", "kling 4.5 preview"];
+  const mlabel = m => m === "sd 2.6" ? "seedance 2.6" : m;   // 页面显示名（数据键不变）
   const fmt = (v, d = 2) => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d });
   const fmtInt = v => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -191,19 +196,24 @@
       return `<tr><th>${label}</th>${vals.map((v, i) => `<td class="num ${i === bestIdx ? "best" : ""}">${v == null ? "—" : v}</td>`).join("")}</tr>`;
     };
     const stale = k => (P[k] && P[k].stale) ? '<span class="tag warn">沿用上次数据</span>' : "";
-    let html = `<table><thead><tr><th>平台</th>${PLATFORMS.map(([k, n]) => `<th>${n}${stale(k)}</th>`).join("")}</tr></thead><tbody>`;
+    let html = `<table class="detail"><thead><tr><th>平台</th>${PLATFORMS.map(([k, n]) => `<th>${n}${stale(k)}</th>`).join("")}</tr></thead><tbody>`;
     html += row("套餐", (p, k) => planLabel(k, p) ? esc(planLabel(k, p)) : null);
     html += row("年总价（元）", p => p && p.plan ? fmtInt(p.plan.price_used ?? p.plan.price) : null, "min");
     html += row("年总积分", p => p && p.plan ? fmtInt(p.plan.credits) : null);
     html += row("积分单价（元/积分）", p => p && p.plan ? fmt(p.plan.yuan_per_credit, 4) : null, "min");
-    html += row("加赠状态", p => p && p.plan ? esc(bonusText(p.plan.bonus_status, p)) : null);
+    html += row("加赠状态", p => p && p.plan ? esc(bonusText(p.plan.bonus_status, p)).replace(/；/g, "<br>") : null);
     for (const m of MODELS) {
-      html += row(`${m} 积分/秒`, p => cps(p, m) == null ? "无" : fmt(cps(p, m), 0));
-      html += row(`${m} 元/秒`, p => yps(p, m) == null ? "无" : fmt(yps(p, m)), "min");
+      html += row(`${mlabel(m)} 积分/秒`, p => cps(p, m) == null ? "无" : fmt(cps(p, m), 0));
+      html += row(`${mlabel(m)} 元/秒`, p => yps(p, m) == null ? "无" : fmt(yps(p, m)), "min");
     }
     html += `</tbody></table>`;
     html += `<div class="note" style="margin-top:8px">${PLATFORMS.map(([k, n]) => (D.latest.errors || []).filter(e => e.startsWith(k)).map(e => `${n}：${esc(e)}`).join("；")).filter(Boolean).join("　")}</div>`;
     document.getElementById("latest").innerHTML = html;
+  }
+  function activityText(w) {
+    // 平台原文形如「(12月18日-12月31日)22点」：加赠活动截止时间
+    const m = String(w).match(/\((.+?)[–-](.+?)\)\s*(\d+)点/);
+    return m ? `加赠活动至 ${m[2]} ${m[3]}:00 结束` : `加赠活动时间：${w}`;
   }
   function bonusText(b, p) {
     if (!b) return "—";
@@ -212,7 +222,7 @@
     if (b.bonus_first_per_month != null) parts.push(b.bonus_first_present ? `首3月 +${fmtInt(b.bonus_first_per_month)}/月` : "首3月加赠已不存在");
     if (b.bonus_after_per_month != null) parts.push(b.bonus_after_present ? `第4月起 +${fmtInt(b.bonus_after_per_month)}/月` : "第4月起加赠已不存在");
     if (b.gift_power_per_month) parts.push(`首3月 +${fmtInt(b.gift_power_per_month)}×${b.gift_power_periods}期`);
-    if (b.activity_window) parts.push(`活动 ${b.activity_window}`);
+    if (b.activity_window) parts.push(activityText(b.activity_window));
     if (!parts.length) parts.push(b.gift_points_present === false ? "无额外赠送" : (b.note || "无额外赠送"));
     return parts.join("；");
   }
@@ -227,8 +237,8 @@
       if (!items.length) continue;
       const min = Math.min(...items.map(x => x.v)), max = Math.max(...items.map(x => x.v));
       const b = items.find(x => x.v === min);
-      take.push(`<span>${esc(m)} 最低：<b>${esc(b.n)} ${fmt(min)} 元/秒</b></span>`);
-      html += `<h3>${esc(m)}</h3><div class="tiles">` + items.map(x => `<div class="tile ${x.v === min ? "best" : ""}">
+      take.push(`<span>${esc(mlabel(m))} 最低：<b>${esc(b.n)} ${fmt(min)} 元/秒</b></span>`);
+      html += `<h3>${esc(mlabel(m))}</h3><div class="tiles">` + items.map(x => `<div class="tile ${x.v === min ? "best" : ""}">
         ${x.v === min ? '<span class="tag">最低</span>' : ""}${x.p.stale ? '<span class="tag warn">沿用上次数据</span>' : ""}
         <div class="p">${esc(x.n)}</div>
         <div class="v">${fmt(x.v)}<small>元/秒</small></div>
@@ -255,7 +265,7 @@
           <tr><th>年总价</th><td class="num">${fmtInt(p.plan.price_used ?? p.plan.price)} 元</td></tr>
           <tr><th>年总${unit}</th><td class="num">${fmtInt(p.plan.credits)}</td></tr>
           <tr><th>${unit}单价</th><td class="num">${fmt(p.plan.yuan_per_credit, 6)} 元/${unit}</td></tr>
-          ${MODELS.map(m => cps(p, m) == null ? "" : `<tr><th>${esc(m)}</th><td class="num">${fmt(cps(p, m), 0)} ${unit}/秒 → <b>${fmt(yps(p, m))} 元/秒</b>${p.models[m].member_discount_present ? '<span class="tag">有会员限时折扣未采用</span>' : ""}</td></tr>`).join("")}
+          ${MODELS.map(m => cps(p, m) == null ? "" : `<tr><th>${esc(mlabel(m))}</th><td class="num">${fmt(cps(p, m), 0)} ${unit}/秒 → <b>${fmt(yps(p, m))} 元/秒</b>${p.models[m].member_discount_present ? '<span class="tag">有会员限时折扣未采用</span>' : ""}</td></tr>`).join("")}
         </tbody></table>
         <h3 style="margin-top:12px">加赠状态（本次实时读取）</h3><div class="note">${esc(bonusText(p.plan.bonus_status, p))}</div>
         ${rank ? `<h3 style="margin-top:12px">年付套餐积分单价排行（前 4）</h3><table class="rank"><thead><tr><th>#</th><th style="text-align:left">套餐</th><th>年价</th><th>年${unit}</th><th>单价</th></tr></thead><tbody>${rank}</tbody></table>` : ""}
@@ -265,8 +275,11 @@
 
   // ---- 历史趋势 ----
   const selected = new Set(PLATFORMS.flatMap(([k]) => MODELS.map(m => seriesKey(k, m))));
+  function dailyLatest(rows) {   // 每天只取最后一条（当日最新）
+    const byDay = new Map(); rows.forEach(r => byDay.set(String(r.ts).slice(0, 10), r)); return [...byDay.values()];
+  }
   function seriesList() {
-    const H = D.history || []; const out = {};
+    const H = dailyLatest(D.history || []); const out = {};
     H.forEach((r, i) => Object.entries(r.platforms || {}).forEach(([k, p]) => MODELS.forEach(m => { const v = yps(p, m); if (v != null) { const s = seriesKey(k, m); (out[s] = out[s] || [])[i] = v; } })));
     return out;
   }
@@ -276,7 +289,7 @@
     document.querySelectorAll("#seriesChecks input").forEach(el => el.onchange = () => { el.checked ? selected.add(el.dataset.s) : selected.delete(el.dataset.s); renderChart(); });
   }
   function renderChart() {
-    const svg = document.getElementById("chart"); const H = D.history || [];
+    const svg = document.getElementById("chart"); const H = dailyLatest(D.history || []);
     const all = seriesList(); const keys = Object.keys(all).filter(s => selected.has(s));
     const W = 1200, Hh = 320, L = 64, R = 16, T = 12, B = 40;
     if (!keys.length || H.length < 1) { svg.innerHTML = '<text x="20" y="30">暂无历史数据</text>'; return; }
@@ -298,7 +311,7 @@
     const rows = H.filter(r => !only || r.changed);
     document.getElementById("histMeta").textContent = `共 ${H.length} 条${only ? `，其中 ${rows.length} 条有变化` : ""}`;
     const cells = r => PLATFORMS.map(([k]) => MODELS.map(m => { const v = yps((r.platforms || {})[k], m); return `<td class="num">${v == null ? "—" : fmt(v)}</td>`; }).join("")).join("");
-    document.getElementById("history").innerHTML = rows.length ? `<table><thead><tr><th>时间</th><th>来源</th><th>变化</th>${PLATFORMS.map(([k, n]) => MODELS.map(m => `<th>${n}<br>${esc(m)}</th>`).join("")).join("")}<th style="text-align:left">变化明细</th></tr></thead><tbody>` +
+    document.getElementById("history").innerHTML = rows.length ? `<table><thead><tr><th>时间</th><th>来源</th><th>变化</th>${PLATFORMS.map(([k, n]) => MODELS.map(m => `<th>${n}<br>${esc(mlabel(m))}</th>`).join("")).join("")}<th style="text-align:left">变化明细</th></tr></thead><tbody>` +
       rows.map(r => `<tr><td class="num">${esc(r.ts)}</td><td>${r.source === "auto" ? "自动" : "手动"}</td><td>${r.changed ? '<span class="up">有</span>' : "—"}</td>${cells(r)}<td style="text-align:left;font-size:12px">${(r.diff || []).slice(0, 6).map(d => `<div>${esc(d)}</div>`).join("")}</td></tr>`).join("") + "</tbody></table>" : '<div class="note">暂无记录</div>';
   }
 
