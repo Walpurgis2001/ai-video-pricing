@@ -159,7 +159,8 @@
   const fmt = (v, d = 2) => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d });
   const fmtInt = v => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const seriesKey = (p, m) => p + " / " + m;
+  const PNAME = Object.fromEntries(PLATFORMS.map(([k, n]) => [k, n]));
+  const seriesKey = (p, m) => (PNAME[p] || p) + " / " + mlabel(m);   // 图例格式：平台 / 模型
   const planLabel = (k, p) => {
     if (!p || !p.plan) return null; const pl = p.plan; let name = pl.name || pl.id;
     if (k === "jimeng") { const cn = { ultra: "超级会员", maestro: "进阶会员", max: "Max 会员", pro: "高级会员", standard: "标准会员" }; name = cn[pl.name] || pl.name; }
