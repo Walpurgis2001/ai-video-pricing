@@ -41,10 +41,14 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       if (!rect) throw new Error("element not found: " + re);
       await page.mouse.move(rect.x, rect.y); await page.mouse.down(); await page.mouse.up();
     };
-    const modalOpen = () => page.evaluate(() => [...document.querySelectorAll("*")].some((e) => (e.innerText || "").trim() === "按年购买" && e.getBoundingClientRect().width > 0));
+    const modalOpen = () => page.evaluate(() => { const t = document.body.innerText; return /至尊会员/.test(t) && /按年购买/.test(t); });
     const openModal = async () => {
       const attempts = [
-        async () => { await clickByText("^立即抢购$"); await page.waitForTimeout(6000); },
+        async () => {
+          const rects = await page.evaluate(() => { const els = [...document.querySelectorAll("*")].filter((e) => (e.innerText || "").trim() === "立即抢购" && e.getBoundingClientRect().width > 0); return els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, tag: e.tagName, w: b.width }; }).sort((a, b) => b.w - a.w); });
+          report.workrally.banner_rects = rects;
+          for (const r of rects) { await page.mouse.move(r.x, r.y); await page.waitForTimeout(200); await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(5000); if (await modalOpen()) return; }
+        },
         async () => { await clickByText("^积分充值$"); await page.waitForTimeout(3000); await clickByText("会员|开通|购买"); await page.waitForTimeout(5000); },
         async () => { await clickByText("^姚$|^登录$"); await page.waitForTimeout(2000); await clickByText("^开通会员$"); await page.waitForTimeout(6000); },
       ];
@@ -52,6 +56,7 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       return false;
     };
     if (!(await openModal())) {
+      report.workrally.body_head = (await page.evaluate(() => document.body.innerText)).replace(/\n+/g, " | ").slice(0, 600);
       report.workrally.visible = await page.evaluate(() => [...document.querySelectorAll("button,[role=button],a,div,span")].map((e) => (e.innerText || "").trim()).filter((t) => t && t.length <= 20 && /会员|抢购|积分|充值|购买/.test(t)).slice(0, 30));
       throw new Error("membership modal not opened");
     }
