@@ -39,6 +39,13 @@ jobs:
         env:
           WORKRALLY_COOKIES: ${{ secrets.WORKRALLY_COOKIES }}
         run: node scripts/fetch_workrally.js
+      - name: Upload debug screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wr_debug
+          path: raw/wr_debug.png
+          if-no-files-found: ignore
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
