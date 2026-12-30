@@ -151,9 +151,9 @@
 <script>
 (function () {
   const D = window.PRICING_DATA || { latest: null, history: [] };
-  const PLATFORMS = [["libtv", "LibTV"], ["jimeng", "即梦官网"], ["kling", "可灵官网"]];
+  const PLATFORMS = [["libtv", "LibTV"], ["jimeng", "即梦官网"], ["kling", "可灵官网"], ["workrally", "WorkRally"]];
   const PALETTE = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed", "#0891b2"];
-  const UNIT = { libtv: "积分", jimeng: "积分", kling: "灵感值" };
+  const UNIT = { libtv: "积分", jimeng: "积分", kling: "灵感值", workrally: "积分" };
   const MODELS = ["sd 2.6", "kling 4.5 preview"];
   const mlabel = m => m === "sd 2.6" ? "seedance 2.6" : m;   // 页面显示名（数据键不变）
   const fmt = (v, d = 2) => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -164,7 +164,7 @@
     if (!p || !p.plan) return null; const pl = p.plan; let name = pl.name || pl.id;
     if (k === "jimeng") { const cn = { ultra: "超级会员", maestro: "进阶会员", max: "Max 会员", pro: "高级会员", standard: "标准会员" }; name = cn[pl.name] || pl.name; }
     if (k === "kling") { const cn = { s4vip: "最高档会员", ssvip: "SSSVIP 会员", svip: "铂金会员", vip: "黄金会员" }; name = (cn[pl.membership] || (pl.membership || "").toUpperCase() + " 会员") + (pl.auto_renew ? "连续包年" : "年卡"); }
-    if (k === "libtv") name = pl.name || pl.id;
+    if (k === "libtv" || k === "workrally") name = pl.name || pl.id;
     if (pl.stale) name += "";
     return name;
   };
@@ -188,6 +188,7 @@
       "价格：用标价/实际可购首年价，不用需要领券的预估价（LibTV 已验证券后价实际领不到）。",
       "年总积分：每月基础积分 × 实际会员月数（含加送月数） + 通用赠送积分；不计入特定模型专属额度（如送 N 条某模型）。",
       "积分消耗：1080P、按秒计价；取模型原价，不计入开通后限时的模型折扣。",
+      "WorkRally 为特例：积分单价直接采用性价比最高档位卡片上显示的「低至 X 元/积分」，模型积分取 1080P 报价。",
       "每次刷新都会重新读取加赠是否仍在、各模型积分消耗是否变化；手动刷新若结果有变化会自动写入历史。"
     ];
     if (r) lines.push("LibTV 规则：" + esc(JSON.stringify(r)));
@@ -271,7 +272,7 @@
         <div class="plan-sub">${typeof p.plan.id === "string" ? `<span class="tag" style="margin-left:0">${esc(p.plan.id)}</span>` : ""} ${p.plan.auto_renew === false ? "单次购买" : p.plan.auto_renew ? "连续订阅" : ""}${(p.plan.credit_detail && p.plan.credit_detail.total_months) ? " · 共 " + p.plan.credit_detail.total_months + " 个月" : p.plan.validMonth ? " · 共 " + p.plan.validMonth + " 个月" : ""}</div>
         <table class="props"><tbody>
           <tr><th>年总价</th><td class="num">${fmtInt(p.plan.price_used ?? p.plan.price)} 元</td></tr>
-          <tr><th>年总${unit}</th><td class="num">${fmtInt(p.plan.credits)}</td></tr>
+          <tr><th>年总${unit}</th><td class="num">${p.plan.credits == null ? "—（按「低至」单价计）" : fmtInt(p.plan.credits)}</td></tr>
           <tr><th>${unit}单价</th><td class="num">${fmt(p.plan.yuan_per_credit, 6)} 元/${unit}</td></tr>
           ${MODELS.map(m => cps(p, m) == null ? "" : `<tr><th>${esc(mlabel(m))}</th><td class="num">${fmt(cps(p, m), 0)} ${unit}/秒 → <b>${fmt(yps(p, m))} 元/秒</b>${p.models[m].member_discount_present ? '<span class="tag">有会员限时折扣未采用</span>' : ""}</td></tr>`).join("")}
         </tbody></table>
