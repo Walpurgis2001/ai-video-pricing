@@ -340,10 +340,6 @@
       if (k === "jimeng") return { ultra: "超级会员年卡", maestro: "进阶会员年卡", max: "Max 会员年卡", pro: "高级会员年卡", standard: "标准会员年卡" }[raw] || raw;
       if (k === "kling") return { s4vip: "最高档会员连续包年", ssvip: "SSSVIP 会员年卡", svip: "铂金会员年卡", vip: "黄金会员年卡" }[raw.replace("-subscription-yearly", "").replace("-yearly", "")] || raw;
       return raw; };
-    const dispPlan = (k, p) => { const raw = String(p.plan || "");
-      if (k === "jimeng") return { ultra: "超级会员年卡", maestro: "进阶会员年卡", max: "Max 会员年卡", pro: "高级会员年卡", standard: "标准会员年卡" }[raw] || raw;
-      if (k === "kling") return { s4vip: "最高档会员连续包年", ssvip: "SSSVIP 会员年卡", svip: "铂金会员年卡", vip: "黄金会员年卡" }[raw.replace("-subscription-yearly", "").replace("-yearly", "")] || raw;
-      return raw; };
     const detail = (r, i) => {   // 展开后：各平台当时的套餐价格、年积分、积分单价、加赠与模型积分消耗
       const boxes = PLATFORMS.map(([k, n]) => { const p = (r.platforms || {})[k]; if (!p) return ""; const unit = UNIT[k];
         const ms = Object.entries(p.models || {}).map(([m, v]) => `<tr><th style="text-align:left">${esc(mlabel(m))}</th><td class="num">${v.credits_per_sec == null ? "—" : fmt(v.credits_per_sec, Number.isInteger(v.credits_per_sec) ? 0 : 1)} ${unit}/秒</td><td class="num">${v.yuan_per_sec == null ? "—" : fmt(v.yuan_per_sec) + " 元/秒"}</td></tr>`).join("");
