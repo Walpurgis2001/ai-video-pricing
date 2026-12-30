@@ -52,14 +52,17 @@ jobs:
           git push
       - name: Close trigger issue
         if: github.event_name == 'issues'
+        env:
+          SUMMARY: ${{ steps.compute.outputs.summary }}
         uses: actions/github-script@v7
         with:
           script: |
-            const { data: comments } = await github.rest.issues.listComments({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number });
-            await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: "刷新完成，结果：\n```\n" + process.env.SUMMARY + "\n```\n请刷新网页查看。" });
-            await github.rest.issues.update({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, state: "closed" });
-          env:
-            SUMMARY: ${{ steps.compute.outputs.summary }}
+            const { owner, repo } = context.repo;
+            const n = context.issue.number;
+            await github.rest.issues.createComment({ owner, repo, issue_number: n, body: "刷新完成，结果如下（请刷新网页查看）：\n```
+" + process.env.SUMMARY + "
+```" });
+            await github.rest.issues.update({ owner, repo, issue_number: n, state: "closed" });
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
