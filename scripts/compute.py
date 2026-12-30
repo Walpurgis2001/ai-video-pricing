@@ -96,10 +96,13 @@ def jimeng():
     plan = cands[0]
     strategies = []
     if meta:
-        try:
-            strategies = [b for it in json.loads(json.loads(meta["body"])["response"])["metadata_list"] for b in (it.get("benefits_pay_strategy") or [])]
-        except Exception:
-            strategies = []
+        bodies = meta.get("bodies") or [meta.get("body")]
+        for body in bodies:
+            try:
+                strategies = [b for it in json.loads(json.loads(body)["response"])["metadata_list"] for b in (it.get("benefits_pay_strategy") or [])]
+                break
+            except Exception as e:
+                print("  benefit_metadata parse:", e.__class__.__name__, str(e)[:120], "| head:", str(body)[:80])
     models = {}
     for label, bt in {"sd 2.6": "seedance_26_1080p_output", "kling 4.5 preview": "dreamina_kling_45_preview_1080p"}.items():
         b = next((x for x in strategies if x.get("benefit_type") == bt), None)
