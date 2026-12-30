@@ -31,7 +31,7 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
   const page = await ctx.newPage();
   try {
     await page.goto("https://workrally.qq.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    await page.waitForTimeout(9000);
+    await page.waitForTimeout(12000);
     const user = await page.evaluate(() => fetch("/zenstudio/api/user", { credentials: "include" }).then((r) => r.json()).then((j) => j.code).catch(() => "ERR"));
     report.workrally.login_code = user;
     if (user !== 0) throw new Error("login invalid (code " + user + ")");
@@ -41,8 +41,20 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       if (!rect) throw new Error("element not found: " + re);
       await page.mouse.move(rect.x, rect.y); await page.mouse.down(); await page.mouse.up();
     };
-    await clickByText("^立即抢购$");
-    await page.waitForTimeout(6000);
+    const modalOpen = () => page.evaluate(() => [...document.querySelectorAll("*")].some((e) => (e.innerText || "").trim() === "按年购买" && e.getBoundingClientRect().width > 0));
+    const openModal = async () => {
+      const attempts = [
+        async () => { await clickByText("^立即抢购$"); await page.waitForTimeout(6000); },
+        async () => { await clickByText("^积分充值$"); await page.waitForTimeout(3000); await clickByText("会员|开通|购买"); await page.waitForTimeout(5000); },
+        async () => { await clickByText("^姚$|^登录$"); await page.waitForTimeout(2000); await clickByText("^开通会员$"); await page.waitForTimeout(6000); },
+      ];
+      for (const a of attempts) { try { await a(); } catch (e) { report.workrally.last_err = String(e).slice(0, 120); } if (await modalOpen()) return true; }
+      return false;
+    };
+    if (!(await openModal())) {
+      report.workrally.visible = await page.evaluate(() => [...document.querySelectorAll("button,[role=button],a,div,span")].map((e) => (e.innerText || "").trim()).filter((t) => t && t.length <= 20 && /会员|抢购|积分|充值|购买/.test(t)).slice(0, 30));
+      throw new Error("membership modal not opened");
+    }
     await clickByText("^按年购买$");
     await page.waitForTimeout(3500);
     const plans = await page.evaluate(PARSE_PLANS);
