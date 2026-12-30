@@ -92,6 +92,14 @@
   .scroll table { font-size:12.5px; }
   .scroll thead th { position:sticky; top:0; background:var(--card); z-index:1; }
   .diff li { margin:2px 0; }
+  table.hist th, table.hist td { white-space:nowrap; padding:8px 10px; }
+  table.hist th { text-align:center; }
+  table.hist td.num { text-align:center; }
+  table.hist thead tr:first-child th { border-bottom:none; padding-bottom:2px; }
+  table.hist thead tr:last-child th { padding-top:0; color:var(--muted); font-weight:500; }
+  table.hist .diffcol { text-align:left !important; white-space:normal !important; min-width:260px; }
+  table.hist .difflist { font-size:12px; color:var(--muted); margin-top:4px; }
+  .nw { white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -310,9 +318,17 @@
     const H = (D.history || []).slice().reverse(); const only = document.getElementById("onlyChanged").checked;
     const rows = H.filter(r => !only || r.changed);
     document.getElementById("histMeta").textContent = `共 ${H.length} 条${only ? `，其中 ${rows.length} 条有变化` : ""}`;
-    const cells = r => PLATFORMS.map(([k]) => MODELS.map(m => { const v = yps((r.platforms || {})[k], m); return `<td class="num">${v == null ? "—" : fmt(v)}</td>`; }).join("")).join("");
-    document.getElementById("history").innerHTML = rows.length ? `<table><thead><tr><th>时间</th><th>来源</th><th>变化</th>${PLATFORMS.map(([k, n]) => MODELS.map(m => `<th>${n}<br>${esc(mlabel(m))}</th>`).join("")).join("")}<th style="text-align:left">变化明细</th></tr></thead><tbody>` +
-      rows.map(r => `<tr><td class="num">${esc(r.ts)}</td><td>${r.source === "auto" ? "自动" : "手动"}</td><td>${r.changed ? '<span class="up">有</span>' : "—"}</td>${cells(r)}<td style="text-align:left;font-size:12px">${(r.diff || []).slice(0, 6).map(d => `<div>${esc(d)}</div>`).join("")}</td></tr>`).join("") + "</tbody></table>" : '<div class="note">暂无记录</div>';
+    const has = (k, m) => H.some(r => yps((r.platforms || {})[k], m) != null);
+    const groups = PLATFORMS.map(([k, n]) => ({ n, cols: MODELS.filter(m => has(k, m)) })).filter(g => g.cols.length);
+    const head = `<thead><tr><th rowspan="2">时间</th><th rowspan="2">来源</th>${groups.map(g => `<th colspan="${g.cols.length}">${g.n}</th>`).join("")}<th rowspan="2" class="diffcol">变化明细</th></tr>` +
+      `<tr>${groups.flatMap(g => g.cols.map(m => `<th>${esc(mlabel(m))}</th>`)).join("")}</tr></thead>`;
+    const cells = r => groups.flatMap(g => g.cols.map(m => { const k = PLATFORMS.find(([kk]) => kk === g.n || PLATFORMS.find(([kk, nn]) => nn === g.n)[0] === kk)[0]; return ""; }));
+    const rowCells = r => PLATFORMS.map(([k, n]) => { const g = groups.find(x => x.n === n); return g ? g.cols.map(m => { const v = yps((r.platforms || {})[k], m); return `<td class="num">${v == null ? "—" : fmt(v)}</td>`; }).join("") : ""; }).join("");
+    const t = ts => ts.length >= 16 ? ts.slice(5, 16) : ts;   // 12-30 14:50
+    document.getElementById("history").innerHTML = rows.length ? `<table class="hist">${head}<tbody>` +
+      rows.map(r => `<tr><td class="num">${esc(t(r.ts))}</td><td class="nw">${r.source === "auto" ? "自动" : "手动"}</td>` + (only ? "" : "") +
+        `${rowCells(r)}<td class="diffcol">${r.changed ? '<span class="tag warn">有变化</span>' : '<span class="note">无</span>'}<div class="difflist">${(r.diff || []).slice(0, 6).map(d => `<div>${esc(d)}</div>`).join("")}</div></td></tr>`).join("") +
+      "</tbody></table>" : '<div class="note">暂无记录</div>';
   }
 
   const ISSUE_URL = "https://github.com/Walpurgis2001/ai-video-pricing/issues/new?title=" + encodeURIComponent("手动刷新") + "&body=" + encodeURIComponent("请刷新一次最新价格（打开此 Issue 会自动触发刷新，完成后自动关闭）。");
