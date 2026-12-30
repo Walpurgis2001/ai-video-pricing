@@ -64,6 +64,7 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       return false;
     };
     if (!(await openModal())) {
+      await page.screenshot({ path: path.join(RAW, "wr_debug.png"), fullPage: false });
       report.workrally.body_head = (await page.evaluate(() => document.body.innerText)).replace(/\n+/g, " | ").slice(0, 600);
       report.workrally.visible = await page.evaluate(() => [...document.querySelectorAll("button,[role=button],a,div,span")].map((e) => (e.innerText || "").trim()).filter((t) => t && t.length <= 20 && /会员|抢购|积分|充值|购买/.test(t)).slice(0, 30));
       throw new Error("membership modal not opened");
