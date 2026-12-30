@@ -103,6 +103,8 @@ def jimeng():
                 break
             except Exception as e:
                 print("  benefit_metadata parse:", e.__class__.__name__, str(e)[:120], "| head:", str(body)[:80])
+    if meta:
+        print("  benefit_metadata head:", str((meta.get("bodies") or [meta.get("body")])[0])[:400])
     print("  benefit_metadata strategies:", len(strategies), "| sample:", [x.get("benefit_type") for x in strategies if "seedance_26" in str(x.get("benefit_type"))][:5])
     models = {}
     for label, bt in {"sd 2.6": "seedance_26_1080p_output", "kling 4.5 preview": "dreamina_kling_45_preview_1080p"}.items():
