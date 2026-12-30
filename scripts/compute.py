@@ -175,6 +175,36 @@ def key_metrics(platforms):
     return out
 
 
+DIFF_NAMES = {"libtv": "LibTV", "jimeng": "即梦官网", "kling": "可灵官网", "workrally": "WorkRally"}
+
+
+def diff_metrics(prev, cur):
+    """逐平台逐指标比较，生成可读的变化明细。"""
+    diffs = []
+    for n in sorted(set(prev) | set(cur)):
+        a, b = prev.get(n), cur.get(n)
+        name = DIFF_NAMES.get(n, n)
+        if a is None or b is None:
+            diffs.append(f"{name}：{'新增' if b else '缺失'}")
+            continue
+        if (a.get("plan"), a.get("price"), a.get("credits")) != (b.get("plan"), b.get("price"), b.get("credits")):
+            diffs.append(f"{name}：套餐 {a.get('plan')} {a.get('price')}元/{a.get('credits')}积分 → {b.get('plan')} {b.get('price')}元/{b.get('credits')}积分")
+        if json.dumps(a.get("bonus"), sort_keys=True, ensure_ascii=False) != json.dumps(b.get("bonus"), sort_keys=True, ensure_ascii=False):
+            diffs.append(f"{name}：加赠状态变化")
+        for label in sorted(set(a.get("models") or {}) | set(b.get("models") or {})):
+            ma, mb = (a.get("models") or {}).get(label), (b.get("models") or {}).get(label)
+            disp = "seedance 2.6" if label == "sd 2.6" else label
+            if ma is None or mb is None:
+                diffs.append(f"{name}/{disp}：{'新增' if mb else '缺失'}")
+                continue
+            if ma.get("credits_per_sec") != mb.get("credits_per_sec"):
+                diffs.append(f"{name}/{disp}：积分消耗 {ma.get('credits_per_sec')} → {mb.get('credits_per_sec')} /秒")
+            ya, yb = ma.get("yuan_per_sec"), mb.get("yuan_per_sec")
+            if ya is not None and yb is not None and abs(ya - yb) > 1e-6:
+                diffs.append(f"{name}/{disp}：{ya:.2f} → {yb:.2f} 元/秒")
+    return diffs
+
+
 def read_history():
     rows = []
     if os.path.exists(HISTORY):
@@ -202,7 +232,8 @@ def main(source):
     prev = rows[-1]["platforms"] if rows else None
     cur = key_metrics(platforms)
     changed = prev is None or json.dumps(prev, sort_keys=True, ensure_ascii=False) != json.dumps(cur, sort_keys=True, ensure_ascii=False)
-    rec = {"ts": now, "source": source, "changed": changed, "diff": [] if not changed else ["与上一条记录存在差异（详见页面历史表）"], "platforms": cur}
+    diffs = diff_metrics(prev, cur) if (prev is not None and changed) else (["首次记录"] if prev is None else [])
+    rec = {"ts": now, "source": source, "changed": changed, "diff": diffs, "platforms": cur}
     if source == "auto" or changed:
         with io.open(HISTORY, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
