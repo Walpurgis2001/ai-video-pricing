@@ -43,8 +43,11 @@ try {
 // ---------- 可灵 ----------
   try {
     const page = await ctx.newPage();
-    const r = await waitAll(page, [["memberships-by-duration", "memberships"]], async () => { await page.goto("https://klingai.com/app/membership", { waitUntil: "domcontentloaded", timeout: 60000 }); });
-    report.kling = { memberships: save("kling_memberships.json", r.memberships) };
+    const mb = collector(page, "memberships-by-duration");
+    await page.goto("https://klingai.com/app/membership", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForTimeout(12000);
+    mb.stop();
+    report.kling = { memberships: save("kling_memberships.json", mb.items[0]) };
     // 报价：在生成页把分辨率切到 1080p，截获 /api/task/price
     const prices = [];
     page.on("response", async (resp) => { if (resp.url().split("?")[0].endsWith("/api/task/price")) { try { const req = resp.request(); prices.push({ post: req.postDataJSON ? req.postDataJSON() : JSON.parse(req.postData() || "{}"), resp: await resp.json() }); } catch {} } });
