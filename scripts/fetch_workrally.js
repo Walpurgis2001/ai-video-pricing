@@ -51,10 +51,12 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
           const r = els[0].getBoundingClientRect();
           const closeEl = [...els[0].querySelectorAll("*")].find((e) => /^(×|✕|✖|x)$/i.test((e.innerText || e.getAttribute("aria-label") || "").trim()) || /close/i.test(e.className && e.className.toString ? e.className.toString() : ""));
           const cb = closeEl ? closeEl.getBoundingClientRect() : null;
-          return cb && cb.width > 0 ? { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 } : { x: r.right - 52, y: r.top + 28 };
+          return cb && cb.width > 0 ? { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 } : null;
         });
         if (!box) return true;
-        await page.mouse.click(box.x, box.y); await page.waitForTimeout(1200);
+        if (box.x == null) { await page.keyboard.press("Escape"); await page.waitForTimeout(1000); }
+        else { await page.mouse.click(box.x, box.y); await page.waitForTimeout(1200); }
+        if (!/workrally\.qq\.com\/?$/.test(page.url())) { await page.goto("https://workrally.qq.com/", { waitUntil: "domcontentloaded", timeout: 60000 }); await page.waitForTimeout(8000); }
         if (!(await page.evaluate(() => /欢迎入驻/.test(document.body.innerText)))) return true;
         await page.keyboard.press("Escape"); await page.waitForTimeout(800);
       }
