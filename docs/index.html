@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 生视频平台价格对比</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root {
+    --bg:#f3f5f8; --card:#ffffff; --fg:#15202b; --muted:#6b7785; --line:#e6eaf0; --soft:#f6f8fb;
+    --accent:#2f6fed; --accent-soft:#e8f0fe; --up:#d92d20; --down:#079455; --warn:#b45309; --warn-soft:#fff4e5;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1116; --card:#161a22; --fg:#e8ebef; --muted:#8b95a3; --line:#262c37; --soft:#1b2029;
+      --accent:#6ea3ff; --accent-soft:#1a2a4a; --up:#f87171; --down:#34d399; --warn:#f5b04c; --warn-soft:#3a2a12;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25); }
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 -apple-system,"SF Pro Text","Segoe UI Variable","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; font-feature-settings:"tnum"; }
+  .wrap { max-width:1200px; margin:0 auto; padding:28px 24px 72px; }
+  header { display:flex; align-items:flex-start; gap:16px; margin-bottom:22px; }
+  header .title h1 { font-size:20px; font-weight:650; margin:0 0 4px; letter-spacing:.2px; }
+  header .title .meta { color:var(--muted); font-size:13px; }
+  header .title .meta b { color:var(--fg); font-weight:600; }
+  header .spacer { flex:1; }
+  header .actions { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  button { font:inherit; font-weight:600; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:10px; padding:8px 16px; cursor:pointer; transition:background .15s,border-color .15s; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.primary:hover { filter:brightness(1.08); }
+  button:disabled { opacity:.5; cursor:default; border-color:var(--line); }
+  #status { font-size:12px; color:var(--muted); max-width:360px; text-align:right; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin-bottom:18px; box-shadow:var(--shadow); }
+  .card > h2 { display:flex; align-items:center; gap:10px; font-size:15px; font-weight:650; margin:0 0 14px; }
+  .card > h2::before { content:""; width:4px; height:16px; border-radius:2px; background:var(--accent); }
+  h3 { font-size:13px; font-weight:600; color:var(--muted); margin:14px 0 8px; text-transform:none; letter-spacing:.2px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+  .grid > .card { margin-bottom:0; }
+  .takeaway { display:flex; flex-wrap:wrap; gap:8px 24px; margin:0 0 14px; font-size:13px; color:var(--muted); }
+  .takeaway b { color:var(--fg); font-size:15px; margin-left:2px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:6px 0 4px; }
+  .tile { position:relative; border:1px solid var(--line); border-radius:12px; padding:14px 16px 12px; background:var(--soft); }
+  .tile.best { background:var(--card); border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .tile .p { color:var(--muted); font-size:12.5px; }
+  .tile .v { font-size:30px; font-weight:700; line-height:1.1; margin:6px 0 4px; letter-spacing:-.3px; }
+  .tile .v small { font-size:13px; font-weight:500; color:var(--muted); margin-left:4px; letter-spacing:0; }
+  .tile .d { color:var(--muted); font-size:12px; }
+  .tile .track { margin-top:10px; height:5px; }
+  .tile .tag { position:absolute; right:12px; top:12px; margin:0; background:var(--accent-soft); color:var(--accent); border-color:transparent; }
+  .tile .tag.warn { background:var(--warn-soft); color:var(--warn); }
+  .track { background:var(--line); border-radius:3px; height:5px; overflow:hidden; }
+  .bar { height:100%; border-radius:3px; background:var(--series,#2f6fed); min-width:3px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:right; vertical-align:middle; }
+  th:first-child, td:first-child { text-align:left; }
+  thead th { color:var(--muted); font-weight:600; font-size:12.5px; background:transparent; border-bottom:1px solid var(--line); padding-top:4px; }
+  tbody th { font-weight:500; color:var(--muted); white-space:nowrap; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom:none; }
+  td.best { font-weight:700; }
+  .num { font-variant-numeric:tabular-nums; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  .tag { display:inline-block; font-size:11.5px; line-height:18px; padding:0 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); margin-left:8px; vertical-align:middle; font-weight:500; }
+  .tag.warn { color:var(--warn); border-color:var(--warn); }
+  .card .plan-name { font-size:16px; font-weight:650; }
+  .card .plan-sub { color:var(--muted); font-size:12.5px; margin:2px 0 8px; }
+  .card table.props th { width:110px; }
+  .card table.rank { font-size:12.5px; }
+  .card table.rank th, .card table.rank td { padding:7px 8px; white-space:nowrap; }
+  .card table.rank td:nth-child(2) { text-align:left; max-width:150px; white-space:normal; line-height:1.3; }
+  .card table.rank { font-size:12.5px; }
+  .card table.rank th, .card table.rank td { padding:7px 8px; white-space:nowrap; }
+  .card table.rank td:nth-child(2) { text-align:left; max-width:150px; white-space:normal; line-height:1.3; }
+  .card table.props td { font-weight:500; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px 16px; margin:4px 0 12px; font-size:13px; }
+  .checks label { display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--muted); }
+  .checks input { accent-color:var(--accent); margin:0; }
+  .sw { width:10px; height:10px; border-radius:3px; display:inline-block; }
+  .chart { width:100%; height:300px; margin-top:4px; }
+  .chart text { fill:var(--muted); font-size:11px; }
+  .chart .axis { stroke:var(--line); stroke-dasharray:3 3; }
+  .note { color:var(--muted); font-size:12.5px; }
+  details.card summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  details.card ul { margin:10px 0 0; padding-left:18px; color:var(--muted); }
+  details.card li { margin:3px 0; }
+  .scroll { overflow:auto; max-height:480px; }
+  .scroll table { font-size:12.5px; }
+  .scroll thead th { position:sticky; top:0; background:var(--card); z-index:1; }
+  .diff li { margin:2px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <h1>AI 生视频平台价格对比</h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="actions">
+      <button class="primary" id="refresh">手动刷新</button>
+      <div id="status"></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>对比结果：1080P 生成 1 秒的价格</h2>
+    <div class="takeaway" id="takeaway"></div>
+    <div id="summary"></div>
+    <div class="note">元/秒 = 每秒积分消耗 × 积分单价（年总价 ÷ 年总积分），不含限时模型折扣；套餐明细见下方「价格明细」。</div>
+  </div>
+
+  <details class="card"><summary>口径说明</summary>
+    <div class="note" id="rules"></div>
+  </details>
+
+  <div class="card">
+    <h2>价格明细（1080P）</h2>
+    <div id="latest"></div>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+  <div class="card">
+    <h2>历史趋势（元/秒）</h2>
+    <div class="checks" id="seriesChecks"></div>
+    <svg class="chart" id="chart" viewBox="0 0 1200 320" preserveAspectRatio="none"></svg>
+  </div>
+
+  <div class="card">
+    <h2>历史记录</h2>
+    <div class="checks"><label><input type="checkbox" id="onlyChanged"> 只看有变化的记录</label><span class="meta" id="histMeta"></span></div>
+    <div class="scroll" id="history"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.PRICING_DATA || { latest: null, history: [] };
+  const PLATFORMS = [["libtv", "LibTV"], ["jimeng", "即梦"], ["kling", "可灵官网"]];
+  const PALETTE = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed", "#0891b2"];
+  const UNIT = { libtv: "积分", jimeng: "积分", kling: "灵感值" };
+  const MODELS = ["sd 2.6", "kling 4.5 preview"];
+  const fmt = (v, d = 2) => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmtInt = v => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const seriesKey = (p, m) => p + " / " + m;
+  const planLabel = (k, p) => {
+    if (!p || !p.plan) return null; const pl = p.plan; let name = pl.name || pl.id;
+    if (k === "jimeng") { const cn = { ultra: "超级会员", maestro: "进阶会员", max: "Max 会员", pro: "高级会员", standard: "标准会员" }; name = cn[pl.name] || pl.name; }
+    if (k === "kling") { const cn = { s4vip: "最高档会员", ssvip: "SSSVIP 会员", svip: "铂金会员", vip: "黄金会员" }; name = (cn[pl.membership] || (pl.membership || "").toUpperCase() + " 会员") + (pl.auto_renew ? "连续包年" : "年卡"); }
+    if (k === "libtv") name = pl.name || pl.id;
+    if (pl.stale) name += "";
+    return name;
+  };
+  const yps = (plat, m) => plat && plat.models && plat.models[m] ? plat.models[m].yuan_per_sec : null;
+  const cps = (plat, m) => plat && plat.models && plat.models[m] ? plat.models[m].credits_per_sec : null;
+
+  // ---- 顶部信息 ----
+  function renderMeta() {
+    const L = D.latest;
+    if (!L) { document.getElementById("meta").textContent = "尚无数据，请先运行刷新"; return; }
+    const h = L.history || {};
+    const src = L.source === "auto" ? "自动刷新" : "手动刷新";
+    document.getElementById("meta").innerHTML = `上次刷新 <b>${esc(L.refreshed_at)}</b>（${src}） · 历史 <b>${h.total ?? D.history.length}</b> 条 · 每天早上 10:00（北京时间）自动刷新，也可点击右上角按钮手动触发`;
+  }
+
+  // ---- 口径 ----
+  function renderRules() {
+    const r = (D.latest && D.latest.rules) || null;
+    const lines = [
+      "候选套餐：个人年付类套餐（连续包年 + 单次购买 12 个月及以上），取「年总价 ÷ 年总积分」最低者；单次购买计入，因为可注册多个账号反复使用首年权益。",
+      "价格：用标价/实际可购首年价，不用需要领券的预估价（LibTV 已验证券后价实际领不到）。",
+      "年总积分：每月基础积分 × 实际会员月数（含加送月数） + 通用赠送积分；不计入特定模型专属额度（如送 N 条某模型）。",
+      "积分消耗：1080P、按秒计价；取模型原价，不计入开通后限时的模型折扣。",
+      "每次刷新都会重新读取加赠是否仍在、各模型积分消耗是否变化；手动刷新若结果有变化会自动写入历史。"
+    ];
+    if (r) lines.push("LibTV 规则：" + esc(JSON.stringify(r)));
+    document.getElementById("rules").innerHTML = "<ul>" + lines.map(l => `<li>${l}</li>`).join("") + "</ul>";
+  }
+
+  // ---- 最新对比表 ----
+  function renderLatest() {
+    const P = (D.latest && D.latest.platforms) || {};
+    const row = (label, fn, best) => {
+      const vals = PLATFORMS.map(([k]) => fn(P[k], k));
+      let bestIdx = -1;
+      if (best && vals.every(v => v != null && !isNaN(v))) bestIdx = vals.indexOf(best === "min" ? Math.min(...vals) : Math.max(...vals));
+      return `<tr><th>${label}</th>${vals.map((v, i) => `<td class="num ${i === bestIdx ? "best" : ""}">${v == null ? "—" : v}</td>`).join("")}</tr>`;
+    };
+    const stale = k => (P[k] && P[k].stale) ? '<span class="tag warn">沿用上次数据</span>' : "";
+    let html = `<table><thead><tr><th>平台</th>${PLATFORMS.map(([k, n]) => `<th>${n}${stale(k)}</th>`).join("")}</tr></thead><tbody>`;
+    html += row("套餐", (p, k) => planLabel(k, p) ? esc(planLabel(k, p)) : null);
+    html += row("年总价（元）", p => p && p.plan ? fmtInt(p.plan.price_used ?? p.plan.price) : null, "min");
+    html += row("年总积分", p => p && p.plan ? fmtInt(p.plan.credits) : null);
+    html += row("积分单价（元/积分）", p => p && p.plan ? fmt(p.plan.yuan_per_credit, 4) : null, "min");
+    html += row("加赠状态", p => p && p.plan ? esc(bonusText(p.plan.bonus_status, p)) : null);
+    for (const m of MODELS) {
+      html += row(`${m} 积分/秒`, p => cps(p, m) == null ? "无" : fmt(cps(p, m), 0));
+      html += row(`${m} 元/秒`, p => yps(p, m) == null ? "无" : fmt(yps(p, m)), "min");
+    }
+    html += `</tbody></table>`;
+    html += `<div class="note" style="margin-top:8px">${PLATFORMS.map(([k, n]) => (D.latest.errors || []).filter(e => e.startsWith(k)).map(e => `${n}：${esc(e)}`).join("；")).filter(Boolean).join("　")}</div>`;
+    document.getElementById("latest").innerHTML = html;
+  }
+  function bonusText(b, p) {
+    if (!b) return "—";
+    const parts = [];
+    if (b.gift_months_present || b.gift_months) parts.push(b.gift_months ? `加送 ${b.gift_months} 个月` : "无加送月");
+    if (b.bonus_first_per_month != null) parts.push(b.bonus_first_present ? `首3月 +${fmtInt(b.bonus_first_per_month)}/月` : "首3月加赠已不存在");
+    if (b.bonus_after_per_month != null) parts.push(b.bonus_after_present ? `第4月起 +${fmtInt(b.bonus_after_per_month)}/月` : "第4月起加赠已不存在");
+    if (b.gift_power_per_month) parts.push(`首3月 +${fmtInt(b.gift_power_per_month)}×${b.gift_power_periods}期`);
+    if (b.activity_window) parts.push(`活动 ${b.activity_window}`);
+    if (!parts.length) parts.push(b.gift_points_present === false ? "无额外赠送" : (b.note || "无额外赠送"));
+    return parts.join("；");
+  }
+
+  // ---- 顶部对比结果卡片 ----
+  function renderSummary() {
+    const P = (D.latest && D.latest.platforms) || {};
+    const take = [];
+    let html = "";
+    for (const m of MODELS) {
+      const items = PLATFORMS.map(([k, n], i) => ({ k, n, p: P[k], v: yps(P[k], m), c: PALETTE[i] })).filter(x => x.v != null && x.p && x.p.plan);
+      if (!items.length) continue;
+      const min = Math.min(...items.map(x => x.v)), max = Math.max(...items.map(x => x.v));
+      const b = items.find(x => x.v === min);
+      take.push(`<span>${esc(m)} 最低：<b>${esc(b.n)} ${fmt(min)} 元/秒</b></span>`);
+      html += `<h3>${esc(m)}</h3><div class="tiles">` + items.map(x => `<div class="tile ${x.v === min ? "best" : ""}">
+        ${x.v === min ? '<span class="tag">最低</span>' : ""}${x.p.stale ? '<span class="tag warn">沿用上次数据</span>' : ""}
+        <div class="p">${esc(x.n)}</div>
+        <div class="v">${fmt(x.v)}<small>元/秒</small></div>
+        <div class="d">${fmt(cps(x.p, m), 0)} ${UNIT[x.k]}/秒 × ${fmt(x.p.plan.yuan_per_credit, 4)} 元/${UNIT[x.k]}</div>
+        <div class="track"><div class="bar" style="--series:${x.c};width:${(x.v / max * 100).toFixed(1)}%"></div></div>
+      </div>`).join("") + "</div>";
+    }
+    document.getElementById("takeaway").innerHTML = take.join("");
+    document.getElementById("summary").innerHTML = html;
+  }
+
+  // ---- 平台卡片 ----
+  function renderCards() {
+    const P = (D.latest && D.latest.platforms) || {};
+    document.getElementById("cards").innerHTML = PLATFORMS.map(([k, n]) => {
+      const p = P[k]; if (!p || !p.plan) return "";
+      const unit = UNIT[k];
+      const rank = (p.ranking || []).slice(0, 4).map((q, i) => `<tr><td class="num">${i + 1}</td><td style="text-align:left">${esc(k === "kling" ? planLabel(k, { plan: q }) : (q.name || q.id))}</td><td class="num">${fmtInt(q.price_used ?? q.price)}</td><td class="num">${fmtInt(q.credits)}</td><td class="num">${fmt(q.yuan_per_credit, 4)}</td></tr>`).join("");
+      const errs = (D.latest.errors || []).filter(e => e.startsWith(k)).map(e => `<div class="note up">${esc(e)}</div>`).join("");
+      return `<div class="card"><h2>${n}${p.stale ? '<span class="tag warn">沿用上次数据</span>' : ""}</h2>
+        <div class="plan-name">${esc(planLabel(k, p))}</div>
+        <div class="plan-sub">${typeof p.plan.id === "string" ? `<span class="tag" style="margin-left:0">${esc(p.plan.id)}</span>` : ""} ${p.plan.auto_renew === false ? "单次购买" : p.plan.auto_renew ? "连续订阅" : ""}${(p.plan.credit_detail && p.plan.credit_detail.total_months) ? " · 共 " + p.plan.credit_detail.total_months + " 个月" : p.plan.validMonth ? " · 共 " + p.plan.validMonth + " 个月" : ""}</div>
+        <table class="props"><tbody>
+          <tr><th>年总价</th><td class="num">${fmtInt(p.plan.price_used ?? p.plan.price)} 元</td></tr>
+          <tr><th>年总${unit}</th><td class="num">${fmtInt(p.plan.credits)}</td></tr>
+          <tr><th>${unit}单价</th><td class="num">${fmt(p.plan.yuan_per_credit, 6)} 元/${unit}</td></tr>
+          ${MODELS.map(m => cps(p, m) == null ? "" : `<tr><th>${esc(m)}</th><td class="num">${fmt(cps(p, m), 0)} ${unit}/秒 → <b>${fmt(yps(p, m))} 元/秒</b>${p.models[m].member_discount_present ? '<span class="tag">有会员限时折扣未采用</span>' : ""}</td></tr>`).join("")}
+        </tbody></table>
+        <h3 style="margin-top:12px">加赠状态（本次实时读取）</h3><div class="note">${esc(bonusText(p.plan.bonus_status, p))}</div>
+        ${rank ? `<h3 style="margin-top:12px">年付套餐积分单价排行（前 4）</h3><table class="rank"><thead><tr><th>#</th><th style="text-align:left">套餐</th><th>年价</th><th>年${unit}</th><th>单价</th></tr></thead><tbody>${rank}</tbody></table>` : ""}
+        ${errs}</div>`;
+    }).join("");
+  }
+
+  // ---- 历史趋势 ----
+  const selected = new Set(PLATFORMS.flatMap(([k]) => MODELS.map(m => seriesKey(k, m))));
+  function seriesList() {
+    const H = D.history || []; const out = {};
+    H.forEach((r, i) => Object.entries(r.platforms || {}).forEach(([k, p]) => MODELS.forEach(m => { const v = yps(p, m); if (v != null) { const s = seriesKey(k, m); (out[s] = out[s] || [])[i] = v; } })));
+    return out;
+  }
+  function renderChecks() {
+    const all = Object.keys(seriesList());
+    document.getElementById("seriesChecks").innerHTML = all.map((s, i) => `<label><input type="checkbox" data-s="${esc(s)}" ${selected.has(s) ? "checked" : ""}><span class="sw" style="background:${PALETTE[i % PALETTE.length]}"></span>${esc(s)}</label>`).join("") || '<span class="note">暂无历史数据</span>';
+    document.querySelectorAll("#seriesChecks input").forEach(el => el.onchange = () => { el.checked ? selected.add(el.dataset.s) : selected.delete(el.dataset.s); renderChart(); });
+  }
+  function renderChart() {
+    const svg = document.getElementById("chart"); const H = D.history || [];
+    const all = seriesList(); const keys = Object.keys(all).filter(s => selected.has(s));
+    const W = 1200, Hh = 320, L = 64, R = 16, T = 12, B = 40;
+    if (!keys.length || H.length < 1) { svg.innerHTML = '<text x="20" y="30">暂无历史数据</text>'; return; }
+    const pts = []; keys.forEach((s, i) => H.forEach((_, j) => { if (all[s][j] != null) pts.push({ x: j, y: all[s][j], s, c: PALETTE[Object.keys(all).indexOf(s) % PALETTE.length] }); }));
+    const ymax = Math.max(...pts.map(p => p.y)) * 1.1 || 1; const n = H.length;
+    const X = j => n === 1 ? (L + R) / 2 + 300 : L + (W - L - R) * j / (n - 1); const Y = v => T + (Hh - T - B) * (1 - v / ymax);
+    let g = "";
+    for (let i = 0; i <= 4; i++) { const y = T + (Hh - T - B) * i / 4; g += `<line class="axis" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${(ymax * (1 - i / 4)).toFixed(2)}</text>`; }
+    const step = Math.max(1, Math.ceil(n / 10));
+    H.forEach((r, j) => { if (j % step === 0 || j === n - 1) g += `<text x="${X(j)}" y="${Hh - 14}" text-anchor="middle">${esc(r.ts.slice(5, 10))}</text>`; });
+    keys.forEach(s => { const d = H.map((_, j) => all[s][j] == null ? "" : `${X(j)},${Y(all[s][j])}`).filter(Boolean).join(" "); const c = PALETTE[Object.keys(all).indexOf(s) % PALETTE.length];
+      g += `<polyline fill="none" stroke="${c}" stroke-width="2" points="${d}"/>` + H.map((_, j) => all[s][j] == null ? "" : `<circle cx="${X(j)}" cy="${Y(all[s][j])}" r="3.5" fill="${c}"><title>${esc(s)}\n${esc(H[j].ts)}\n${fmt(all[s][j])} 元/秒</title></circle>`).join(""); });
+    svg.innerHTML = g;
+  }
+
+  // ---- 历史表格 ----
+  function renderHistory() {
+    const H = (D.history || []).slice().reverse(); const only = document.getElementById("onlyChanged").checked;
+    const rows = H.filter(r => !only || r.changed);
+    document.getElementById("histMeta").textContent = `共 ${H.length} 条${only ? `，其中 ${rows.length} 条有变化` : ""}`;
+    const cells = r => PLATFORMS.map(([k]) => MODELS.map(m => { const v = yps((r.platforms || {})[k], m); return `<td class="num">${v == null ? "—" : fmt(v)}</td>`; }).join("")).join("");
+    document.getElementById("history").innerHTML = rows.length ? `<table><thead><tr><th>时间</th><th>来源</th><th>变化</th>${PLATFORMS.map(([k, n]) => MODELS.map(m => `<th>${n}<br>${esc(m)}</th>`).join("")).join("")}<th style="text-align:left">变化明细</th></tr></thead><tbody>` +
+      rows.map(r => `<tr><td class="num">${esc(r.ts)}</td><td>${r.source === "auto" ? "自动" : "手动"}</td><td>${r.changed ? '<span class="up">有</span>' : "—"}</td>${cells(r)}<td style="text-align:left;font-size:12px">${(r.diff || []).slice(0, 6).map(d => `<div>${esc(d)}</div>`).join("")}</td></tr>`).join("") + "</tbody></table>" : '<div class="note">暂无记录</div>';
+  }
+
+  const ISSUE_URL = "https://github.com/Walpurgis2001/ai-video-pricing/issues/new?title=" + encodeURIComponent("手动刷新") + "&body=" + encodeURIComponent("请刷新一次最新价格（打开此 Issue 会自动触发刷新，完成后自动关闭）。");
+  function initRefresh() {
+    const btn = document.getElementById("refresh"), st = document.getElementById("status");
+    if (location.protocol.startsWith("http")) {
+      btn.textContent = "手动刷新"; btn.onclick = () => { window.open(ISSUE_URL, "_blank"); st.innerHTML = '已打开刷新请求页面，点击其中的 <b>Submit new issue</b> 即可触发；约 3–5 分钟后刷新本页查看。需要 GitHub 账号。'; };
+    } else {
+      btn.disabled = true; st.innerHTML = '<span class="note">直接打开的文件无法在此刷新</span>';
+    }
+  }
+  document.getElementById("onlyChanged").onchange = renderHistory;
+  renderMeta(); renderRules(); renderSummary(); renderLatest(); renderCards(); renderChecks(); renderChart(); renderHistory(); initRefresh();
+})();
+</script>
+</body>
+</html>
