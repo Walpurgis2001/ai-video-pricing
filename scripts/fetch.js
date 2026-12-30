@@ -35,7 +35,8 @@ try {
   const pl = price.items.find((it) => '"scene":"vip"' === "" ) || price.items[0];
   report.jimeng = {
     price_list: save("jimeng_price_list.json", pl ? { body: pl.body } : null),
-    benefit_metadata: save("jimeng_benefit_metadata.json", meta.items[0] ? { body: meta.items[0].body } : null),
+    benefit_metadata: save("jimeng_benefit_metadata.json", meta.items.length ? { bodies: meta.items.map((x) => x.body) } : null),
+    benefit_metadata_count: meta.items.length,
     resource_keys: Object.keys(merged).length,
   };
   fs.writeFileSync(path.join(RAW, "jimeng_resource.json"), JSON.stringify(merged));
