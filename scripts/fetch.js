@@ -7,7 +7,7 @@ const RAW = path.join(__dirname, "..", "raw");
 fs.mkdirSync(RAW, { recursive: true });
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const save = (name, r) => { if (r && r.body) fs.writeFileSync(path.join(RAW, name), r.body); return !!r; };
+const save = (name, r) => { if (r && (r.body !== undefined || r.bodies !== undefined)) fs.writeFileSync(path.join(RAW, name), r.body !== undefined ? r.body : JSON.stringify(r)); return !!(r && (r.body !== undefined || r.bodies !== undefined)); };
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--disable-blink-features=AutomationControlled", "--lang=zh-CN"] });
