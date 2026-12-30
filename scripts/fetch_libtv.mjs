@@ -6,8 +6,12 @@ fs.mkdirSync(RAW, { recursive: true });
 const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", Accept: "application/json" };
 const report = { libtv: {} };
 try {
-  const r = await fetch("https://www.liblib.tv/api/www/member/packages?packageType=TRAIN&libId=0&sourceFrom=libtv", { headers: UA });
-  const j = await r.json();
+  let j = null, err = null;
+  for (let i = 0; i < 3 && !j; i++) {
+    try { const r = await fetch("https://www.liblib.tv/api/www/member/packages?packageType=TRAIN&libId=0&sourceFrom=libtv", { headers: UA }); j = await r.json(); }
+    catch (e) { err = String(e).slice(0, 200); await new Promise((res) => setTimeout(res, 3000)); }
+  }
+  if (!j) throw err || "packages fetch failed";
   fs.writeFileSync(path.join(RAW, "libtv_packages.json"), JSON.stringify(j));
   report.libtv.packages = (j.data || []).length;
 } catch (e) { report.libtv.packages_error = String(e).slice(0, 200); }
