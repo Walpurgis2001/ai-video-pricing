@@ -41,6 +41,16 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       if (!rect) throw new Error("element not found: " + re);
       await page.mouse.move(rect.x, rect.y); await page.mouse.down(); await page.mouse.up();
     };
+    // 关闭首次访问的「欢迎入驻」引导弹窗（会挡住横幅）
+    const closeWelcome = async () => {
+      for (let i = 0; i < 3; i++) {
+        const r = await page.evaluate(() => { const els = [...document.querySelectorAll("div")].filter((e) => /欢迎入驻/.test(e.innerText || "") && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().width < 900); if (!els.length) return null; els.sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width); const b = els[0].getBoundingClientRect(); return { x: b.right - 24, y: b.top + 24 }; });
+        if (!r) return true;
+        await page.mouse.click(r.x, r.y); await page.waitForTimeout(1200);
+      }
+      return !(await page.evaluate(() => /欢迎入驻/.test(document.body.innerText)));
+    };
+    await closeWelcome();
     const modalOpen = () => page.evaluate(() => { const t = document.body.innerText; return /至尊会员/.test(t) && /按年购买/.test(t); });
     const openModal = async () => {
       const attempts = [
