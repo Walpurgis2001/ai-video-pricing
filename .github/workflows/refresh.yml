@@ -35,6 +35,10 @@ jobs:
         env:
           LIBTV_TOKEN: ${{ secrets.LIBTV_TOKEN }}
         run: node scripts/fetch_libtv.mjs
+      - name: Fetch WorkRally (browser + login cookies)
+        env:
+          WORKRALLY_COOKIES: ${{ secrets.WORKRALLY_COOKIES }}
+        run: node scripts/fetch_workrally.js
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
