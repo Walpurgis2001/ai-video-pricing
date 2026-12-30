@@ -65,7 +65,17 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       }
       return !(await page.evaluate(() => /欢迎入驻/.test(document.body.innerText)));
     };
+    report.workrally.welcome_probe = await page.evaluate(() => {
+      const leaf = [...document.querySelectorAll("*")].find((e) => e.childElementCount === 0 && /欢迎入驻/.test(e.textContent || ""));
+      if (!leaf) return "no welcome text";
+      let c = leaf; const chain = [];
+      for (let i = 0; i < 8 && c; i++) { const r = c.getBoundingClientRect(); chain.push({ tag: c.tagName, cls: (c.className && c.className.toString ? c.className.toString() : "").slice(0, 60), w: Math.round(r.width), h: Math.round(r.height) }); c = c.parentElement; }
+      let box = leaf; for (let i = 0; i < 8 && box.parentElement && box.parentElement.getBoundingClientRect().width < 1000; i++) box = box.parentElement;
+      const closeLike = [...box.querySelectorAll("*")].filter((e) => /close|cha|guan/i.test(((e.className && e.className.toString) || "") + (e.getAttribute("aria-label") || ""))).map((e) => ({ tag: e.tagName, cls: (e.className && e.className.toString ? e.className.toString() : "").slice(0, 60), r: (() => { const b = e.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; })() }));
+      return { chain, closeLike, box: (() => { const b = box.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; })(), html: box.outerHTML.slice(0, 500) };
+    });
     await closeWelcome();
+    report.workrally.welcome_after = await page.evaluate(() => [...document.querySelectorAll("*")].some((e) => e.childElementCount === 0 && /欢迎入驻/.test(e.textContent || "") && e.getBoundingClientRect().width > 0));
     const modalOpen = () => page.evaluate(() => { const t = document.body.innerText; return /至尊会员/.test(t) && /按年购买/.test(t); });
     const openModal = async () => {
       const attempts = [
