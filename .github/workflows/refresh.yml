@@ -1,0 +1,72 @@
+name: refresh
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 北京时间每天 10:00
+  workflow_dispatch:
+  issues:
+    types: [opened]
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install playwright + chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright >/dev/null 2>&1
+          npx playwright install --with-deps chromium
+      - name: Fetch Jimeng & Kling (browser)
+        run: node scripts/fetch.js
+      - name: Fetch LibTV (http)
+        env:
+          LIBTV_TOKEN: ${{ secrets.LIBTV_TOKEN }}
+        run: node scripts/fetch_libtv.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compute & append history
+        id: compute
+        run: |
+          python scripts/compute.py --source ${{ github.event_name == 'issues' && 'manual' || 'auto' }} | tee compute_log.txt
+          echo "summary<<EOF" >> $GITHUB_OUTPUT
+          cat compute_log.txt >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+      - name: Commit data
+        run: |
+          git config user.name "pricing-bot"
+          git config user.email "pricing-bot@users.noreply.github.com"
+          git add docs/data.js history.jsonl
+          git diff --cached --quiet || git commit -m "data: refresh $(date -u +%FT%TZ) [skip ci]"
+          git push
+      - name: Close trigger issue
+        if: github.event_name == 'issues'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: comments } = await github.rest.issues.listComments({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number });
+            await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: "刷新完成，结果：\n```\n" + process.env.SUMMARY + "\n```\n请刷新网页查看。" });
+            await github.rest.issues.update({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, state: "closed" });
+          env:
+            SUMMARY: ${{ steps.compute.outputs.summary }}
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: Deploy Pages
+        uses: actions/deploy-pages@v4
