@@ -31,7 +31,7 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
   const page = await ctx.newPage();
   try {
     await page.goto("https://workrally.qq.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    await page.waitForTimeout(12000);
+    await page.waitForTimeout(20000);
     const user = await page.evaluate(() => fetch("/zenstudio/api/user", { credentials: "include" }).then((r) => r.json()).then((j) => j.code).catch(() => "ERR"));
     report.workrally.login_code = user;
     if (user !== 0) throw new Error("login invalid (code " + user + ")");
@@ -65,37 +65,17 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
       }
       return !(await page.evaluate(() => /欢迎入驻/.test(document.body.innerText)));
     };
-    report.workrally.welcome_probe = await page.evaluate(() => {
-      const leaf = [...document.querySelectorAll("*")].find((e) => e.childElementCount === 0 && /欢迎入驻/.test(e.textContent || ""));
-      if (!leaf) return "no welcome text";
-      let c = leaf; const chain = [];
-      for (let i = 0; i < 8 && c; i++) { const r = c.getBoundingClientRect(); chain.push({ tag: c.tagName, cls: (c.className && c.className.toString ? c.className.toString() : "").slice(0, 60), w: Math.round(r.width), h: Math.round(r.height) }); c = c.parentElement; }
-      let box = leaf; for (let i = 0; i < 8 && box.parentElement && box.parentElement.getBoundingClientRect().width < 1000; i++) box = box.parentElement;
-      const closeLike = [...box.querySelectorAll("*")].filter((e) => /close|cha|guan/i.test(((e.className && e.className.toString) || "") + (e.getAttribute("aria-label") || ""))).map((e) => ({ tag: e.tagName, cls: (e.className && e.className.toString ? e.className.toString() : "").slice(0, 60), r: (() => { const b = e.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; })() }));
-      return { chain, closeLike, box: (() => { const b = box.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; })(), html: box.outerHTML.slice(0, 500) };
-    });
     await closeWelcome();
     report.workrally.welcome_after = await page.evaluate(() => [...document.querySelectorAll("*")].some((e) => e.childElementCount === 0 && /欢迎入驻/.test(e.textContent || "") && e.getBoundingClientRect().width > 0));
     const modalOpen = () => page.evaluate(() => { const t = document.body.innerText; return /至尊会员/.test(t) && /按年购买/.test(t); });
     const openModal = async () => {
-      const attempts = [
-        async () => {
-          const rects = await page.evaluate(() => { const els = [...document.querySelectorAll("*")].filter((e) => (e.innerText || "").trim() === "立即抢购" && e.getBoundingClientRect().width > 0); return els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, tag: e.tagName, w: b.width }; }).sort((a, b) => b.w - a.w); });
-          report.workrally.banner_rects = rects;
-          for (const r of rects) { await page.mouse.move(r.x, r.y); await page.waitForTimeout(200); await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(5000); if (await modalOpen()) return; }
-        },
-        async () => { await clickByText("^积分充值$"); await page.waitForTimeout(3000); report.workrally.after_recharge = await page.evaluate(() => [...document.querySelectorAll("*")].filter((e) => e.childElementCount === 0).map((e) => (e.textContent || "").trim()).filter((t) => t && t.length <= 16 && /会员|充值|购买|开通|积分/.test(t)).slice(0, 20)); await clickByText("会员|开通|购买"); await page.waitForTimeout(5000); },
-        async () => {   // 画布页：横幅点击在本机实测可打开弹窗
-          const cid = await page.evaluate(() => fetch("/zenstudio/api/trpc/CanvasDesktop/ListCanvas", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ page: 1, page_size: 1 }) }).then((r) => r.json()).then((j) => { const items = (j.response && (j.response.items || j.response.canvas_list || j.response.list)) || []; const it = items[0] || null; return it ? (it.canvas_id || it.id || it.canvasId) : null; }).catch(() => null));
-          report.workrally.canvas = cid;
-          if (!cid) throw new Error("no canvas id");
-          await page.goto("https://workrally.qq.com/toolbox/canvas/" + cid, { waitUntil: "domcontentloaded", timeout: 60000 }); await page.waitForTimeout(12000);
-          const rects = await page.evaluate(() => { const els = [...document.querySelectorAll("*")].filter((e) => (e.innerText || "").trim() === "立即抢购" && e.getBoundingClientRect().width > 0); return els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; }).sort((a, b) => b.w - a.w); });
-          for (const r of rects) { await page.mouse.move(r.x, r.y); await page.waitForTimeout(200); await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(6000); if (await modalOpen()) return; }
-        },
-        async () => { await clickByText("^姚$|^登录$"); await page.waitForTimeout(2000); await clickByText("^开通会员$"); await page.waitForTimeout(6000); },
-      ];
-      for (const a of attempts) { try { await a(); } catch (e) { report.workrally.last_err = String(e).slice(0, 120); } if (await modalOpen()) return true; }
+      for (let round = 0; round < 5; round++) {
+        if (!(await closeWelcome())) report.workrally.welcome = "still open";
+        try { await clickByText("^立即抢购$"); } catch (e) { report.workrally.last_err = String(e).slice(0, 120); }
+        await page.waitForTimeout(6000);
+        if (await modalOpen()) return true;
+        await page.waitForTimeout(4000);
+      }
       return false;
     };
     if (!(await openModal())) {
