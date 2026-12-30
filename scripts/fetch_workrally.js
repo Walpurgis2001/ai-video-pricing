@@ -43,10 +43,20 @@ const PRICING = `async (models) => { const call = async (model, duration) => { c
     };
     // 关闭首次访问的「欢迎入驻」引导弹窗（会挡住横幅）
     const closeWelcome = async () => {
-      for (let i = 0; i < 3; i++) {
-        const r = await page.evaluate(() => { const els = [...document.querySelectorAll("div")].filter((e) => /欢迎入驻/.test(e.innerText || "") && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().width < 900); if (!els.length) return null; els.sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width); const b = els[0].getBoundingClientRect(); return { x: b.right - 24, y: b.top + 24 }; });
-        if (!r) return true;
-        await page.mouse.click(r.x, r.y); await page.waitForTimeout(1200);
+      for (let i = 0; i < 4; i++) {
+        const box = await page.evaluate(() => {
+          const els = [...document.querySelectorAll("div")].filter((e) => /欢迎入驻/.test(e.innerText || "") && e.getBoundingClientRect().width > 300 && e.getBoundingClientRect().width < 1000);
+          if (!els.length) return null;
+          els.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);   // 最外层的弹窗容器
+          const r = els[0].getBoundingClientRect();
+          const closeEl = [...els[0].querySelectorAll("*")].find((e) => /^(×|✕|✖|x)$/i.test((e.innerText || e.getAttribute("aria-label") || "").trim()) || /close/i.test(e.className && e.className.toString ? e.className.toString() : ""));
+          const cb = closeEl ? closeEl.getBoundingClientRect() : null;
+          return cb && cb.width > 0 ? { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 } : { x: r.right - 52, y: r.top + 28 };
+        });
+        if (!box) return true;
+        await page.mouse.click(box.x, box.y); await page.waitForTimeout(1200);
+        if (!(await page.evaluate(() => /欢迎入驻/.test(document.body.innerText)))) return true;
+        await page.keyboard.press("Escape"); await page.waitForTimeout(800);
       }
       return !(await page.evaluate(() => /欢迎入驻/.test(document.body.innerText)));
     };
