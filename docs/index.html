@@ -102,6 +102,15 @@
   .card table + .note, .card .note + table { margin-top:12px; }
   .card > .note:last-child { margin-top:12px; }
   .nw { white-space:nowrap; }
+  table.hist .toggle { font-size:12px; color:var(--accent); cursor:pointer; user-select:none; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:transparent; }
+  table.hist .toggle:hover { border-color:var(--accent); }
+  table.hist tr.detail td { background:var(--soft); border-bottom:1px solid var(--line); padding:16px; }
+  .hd { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .hd .box { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:var(--card); }
+  .hd .box b { display:block; margin-bottom:4px; }
+  .hd .box .sub { color:var(--muted); font-size:12px; }
+  .hd table { margin-top:8px; font-size:12.5px; }
+  .hd th, .hd td { padding:4px 6px; border-bottom:none; }
 </style>
 </head>
 <body>
@@ -323,16 +332,29 @@
     const rows = H.filter(r => !only || r.changed);
     document.getElementById("histMeta").textContent = `共 ${H.length} 条${only ? `，其中 ${rows.length} 条有变化` : ""}`;
     const has = (k, m) => H.some(r => yps((r.platforms || {})[k], m) != null);
-    const groups = PLATFORMS.map(([k, n]) => ({ n, cols: MODELS.filter(m => has(k, m)) })).filter(g => g.cols.length);
-    const head = `<thead><tr><th rowspan="2">时间</th><th rowspan="2">来源</th>${groups.map(g => `<th colspan="${g.cols.length}">${g.n}</th>`).join("")}<th rowspan="2" class="diffcol">变化明细</th></tr>` +
+    const groups = PLATFORMS.map(([k, n]) => ({ k, n, cols: MODELS.filter(m => has(k, m)) })).filter(g => g.cols.length);
+    const head = `<thead><tr><th rowspan="2"></th><th rowspan="2">时间</th><th rowspan="2">来源</th>${groups.map(g => `<th colspan="${g.cols.length}">${g.n}</th>`).join("")}<th rowspan="2" class="diffcol">变化明细</th></tr>` +
       `<tr>${groups.flatMap(g => g.cols.map(m => `<th>${esc(mlabel(m))}</th>`)).join("")}</tr></thead>`;
-    const cells = r => groups.flatMap(g => g.cols.map(m => { const k = PLATFORMS.find(([kk]) => kk === g.n || PLATFORMS.find(([kk, nn]) => nn === g.n)[0] === kk)[0]; return ""; }));
-    const rowCells = r => PLATFORMS.map(([k, n]) => { const g = groups.find(x => x.n === n); return g ? g.cols.map(m => { const v = yps((r.platforms || {})[k], m); return `<td class="num">${v == null ? "—" : fmt(v)}</td>`; }).join("") : ""; }).join("");
-    const t = ts => ts.length >= 16 ? ts.slice(5, 16) : ts;   // 12-30 14:50
+    const rowCells = r => groups.map(g => g.cols.map(m => { const v = yps((r.platforms || {})[g.k], m); return `<td class="num">${v == null ? "—" : fmt(v)}</td>`; }).join("")).join("");
+    const dispPlan = (k, p) => { const raw = String(p.plan || "");
+      if (k === "jimeng") return { ultra: "超级会员年卡", maestro: "进阶会员年卡", max: "Max 会员年卡", pro: "高级会员年卡", standard: "标准会员年卡" }[raw] || raw;
+      if (k === "kling") return { s4vip: "最高档会员连续包年", ssvip: "SSSVIP 会员年卡", svip: "铂金会员年卡", vip: "黄金会员年卡" }[raw.replace("-subscription-yearly", "").replace("-yearly", "")] || raw;
+      return raw; };
+    const detail = (r, i) => {   // 展开后：各平台当时的套餐价格、年积分、积分单价、加赠与模型积分消耗
+      const boxes = PLATFORMS.map(([k, n]) => { const p = (r.platforms || {})[k]; if (!p) return ""; const unit = UNIT[k];
+        const ms = Object.entries(p.models || {}).map(([m, v]) => `<tr><th style="text-align:left">${esc(mlabel(m))}</th><td class="num">${v.credits_per_sec == null ? "—" : fmt(v.credits_per_sec, Number.isInteger(v.credits_per_sec) ? 0 : 1)} ${unit}/秒</td><td class="num">${v.yuan_per_sec == null ? "—" : fmt(v.yuan_per_sec) + " 元/秒"}</td></tr>`).join("");
+        const b = p.bonus || {}; const bonus = k === "workrally" ? (b.note || "") : [b.gift_months ? `加送 ${b.gift_months} 个月` : "", b.bonus_first_present ? `首3月 +${fmtInt(b.bonus_first_per_month)}/月` : "", b.bonus_after_present ? `第4月起 +${fmtInt(b.bonus_after_per_month)}/月` : "", b.gift_power_present ? `首3月 +${fmtInt(b.gift_power_per_month)}×${b.gift_power_periods}期` : ""].filter(Boolean).join("；") || "无额外赠送";
+        return `<div class="box"><b>${esc(n)} · ${esc(dispPlan(k, p))}</b><div class="sub">年总价 ${p.price == null ? "—" : fmtInt(p.price) + " 元"} · 年${unit} ${p.credits == null ? "—（按「低至」单价计）" : fmtInt(p.credits)} · ${unit}单价 ${p.yuan_per_credit == null ? "—" : fmt(p.yuan_per_credit, 4)} 元<br>加赠：${esc(bonus)}</div>${ms ? `<table><thead><tr><th style="text-align:left">模型</th><th>积分消耗</th><th>价格</th></tr></thead><tbody>${ms}</tbody></table>` : ""}</div>`; }).join("");
+      return `<tr class="detail" data-for="${i}"><td colspan="${3 + groups.reduce((a, g) => a + g.cols.length, 0) + 1}"><div class="hd">${boxes || '<span class="note">这条记录没有保存套餐明细</span>'}</div></td></tr>`;
+    };
+    const t = ts => ts.length >= 16 ? ts.slice(5, 16) : ts;
     document.getElementById("history").innerHTML = rows.length ? `<table class="hist">${head}<tbody>` +
-      rows.map(r => `<tr><td class="num">${esc(t(r.ts))}</td><td class="nw">${r.source === "auto" ? "自动" : "手动"}</td>` + (only ? "" : "") +
-        `${rowCells(r)}<td class="diffcol">${r.changed ? '<span class="tag warn">有变化</span>' : '<span class="note">无</span>'}<div class="difflist">${(r.diff || []).slice(0, 6).map(d => `<div>${esc(d)}</div>`).join("")}</div></td></tr>`).join("") +
+      rows.map((r, i) => `<tr><td class="nw"><span class="toggle" data-i="${i}">展开</span></td><td class="num">${esc(t(r.ts))}</td><td class="nw">${r.source === "auto" ? "自动" : "手动"}</td>${rowCells(r)}<td class="diffcol">${r.changed ? '<span class="tag warn">有变化</span>' : '<span class="note">无</span>'}<div class="difflist">${(r.diff || []).slice(0, 8).map(d => `<div>${esc(d)}</div>`).join("")}</div></td></tr>` + detail(r, i)).join("") +
       "</tbody></table>" : '<div class="note">暂无记录</div>';
+    const tb = document.getElementById("history");
+    tb.querySelectorAll("tr.detail").forEach(tr => tr.style.display = "none");
+    tb.querySelectorAll(".toggle").forEach(el => el.onclick = () => { const tr = tb.querySelector(`tr.detail[data-for="${el.dataset.i}"]`); const open = tr.style.display !== "none"; tr.style.display = open ? "none" : ""; el.textContent = open ? "展开" : "收起"; });
+    if (rows.length) { const first = tb.querySelector(".toggle"); if (first) first.click(); }   // 默认展开最新一条
   }
 
   const ISSUE_URL = "https://github.com/Walpurgis2001/ai-video-pricing/issues/new?title=" + encodeURIComponent("手动刷新") + "&body=" + encodeURIComponent("请刷新一次最新价格（打开此 Issue 会自动触发刷新，完成后自动关闭）。");
