@@ -227,6 +227,13 @@ def main(source):
         except Exception as e:
             print("!", name, e.__class__.__name__, str(e)[:200])
     now = time.strftime("%Y-%m-%d %H:%M:%S")
+    # 某平台本次抓取失败时，沿用上一条历史记录中的数据并标注 stale（页面显示「沿用上次数据」）
+    prev_rows = read_history(); prev = prev_rows[-1].get("platforms") if prev_rows else {}
+    for name in ("libtv", "jimeng", "kling", "workrally"):
+        if name not in platforms and name in prev:
+            q = prev[name]; p = dict(q); p.update({"price_used": p.get("price"), "bonus_status": p.get("bonus") or {}})
+            platforms[name] = {"plan": p, "ranking": [], "models": q.get("models") or {}, "stale": True, "fetched_at": prev_rows[-1].get("ts")}
+            print("!", name, "本次抓取失败，沿用", prev_rows[-1].get("ts"), "的数据")
     result = {"refreshed_at": now, "source": source, "platforms": platforms}
     rows = read_history()
     prev = rows[-1]["platforms"] if rows else None
