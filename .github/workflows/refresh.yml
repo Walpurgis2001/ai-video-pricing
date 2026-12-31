@@ -1,7 +1,9 @@
 name: refresh
 on:
   schedule:
-    - cron: "0 2 * * *"   # 北京时间每天 10:00
+    - cron: "0 2 * * *"    # 北京时间每天 10:00
+    - cron: "30 2 * * *"   # 10:30 再试一次（GitHub 定时任务常有延迟或偶发丢失）
+    - cron: "0 4 * * *"    # 12:00 兜底
   workflow_dispatch:
   issues:
     types: [opened]
