@@ -234,7 +234,9 @@ def main(source):
     changed = prev is None or json.dumps(prev, sort_keys=True, ensure_ascii=False) != json.dumps(cur, sort_keys=True, ensure_ascii=False)
     diffs = diff_metrics(prev, cur) if (prev is not None and changed) else (["首次记录"] if prev is None else [])
     rec = {"ts": now, "source": source, "changed": changed, "diff": diffs, "platforms": cur}
-    if source == "auto" or changed:
+    today = now[:10]
+    has_today = any(str(r.get("ts", ""))[:10] == today for r in rows)
+    if changed or not has_today:   # 自动刷新：有变化，或当天还没有记录时才写入（多次定时触发不会重复记录）
         with io.open(HISTORY, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         rows.append(rec)
