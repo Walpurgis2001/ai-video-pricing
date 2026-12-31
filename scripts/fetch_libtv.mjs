@@ -7,9 +7,11 @@ const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKi
 const report = { libtv: {} };
 try {
   let j = null, err = null;
-  for (let i = 0; i < 3 && !j; i++) {
-    try { const r = await fetch("https://www.liblib.tv/api/www/member/packages?packageType=TRAIN&libId=0&sourceFrom=libtv", { headers: UA }); j = await r.json(); }
-    catch (e) { err = String(e).slice(0, 200); await new Promise((res) => setTimeout(res, 3000)); }
+  const HOSTS = ["https://www.liblib.tv", "https://api2.liblib.art", "https://www.liblib.com"];
+  for (let round = 0; round < 3 && !j; round++) for (const host of HOSTS) {
+    if (j) break;
+    try { const r = await fetch(host + "/api/www/member/packages?packageType=TRAIN&libId=0&sourceFrom=libtv", { headers: UA }); if (!r.ok) throw new Error("HTTP " + r.status); j = await r.json(); if (!(j.data || []).length) { j = null; throw new Error("empty"); } report.libtv.packages_host = host; }
+    catch (e) { err = String(e).slice(0, 200); await new Promise((res) => setTimeout(res, 2000)); }
   }
   if (!j) throw err || "packages fetch failed";
   fs.writeFileSync(path.join(RAW, "libtv_packages.json"), JSON.stringify(j));
