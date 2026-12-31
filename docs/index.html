@@ -91,6 +91,18 @@
   .scroll { overflow:auto; max-height:480px; }
   .scroll table { font-size:12.5px; }
   .scroll thead th { position:sticky; top:0; background:var(--card); z-index:1; }
+  .hd { display:grid; grid-template-columns:1fr; gap:16px; position:sticky; left:0; min-width:720px; }
+  .hd .cap { font-size:12.5px; color:var(--muted); margin:0 0 6px; }
+  .hd table { width:100%; table-layout:fixed; font-size:12.5px; border:1px solid var(--line); border-radius:8px; }
+  .hd th, .hd td { padding:8px 12px; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hd tr:last-child td { border-bottom:none; }
+  .hd thead th { color:var(--muted); font-weight:600; font-size:12px; background:var(--soft); padding-top:6px; padding-bottom:6px; }
+  .hd td:first-child { font-weight:600; }
+  .hd th { text-align:left; }
+  .hd th.num, .hd td.num { text-align:right; }
+  .hd td { text-align:left; }
+  .hd td.wrap { white-space:normal; line-height:1.4; }
+  .hd td.muted { color:var(--muted); }
   .diff li { margin:2px 0; }
   table.hist th, table.hist td { white-space:nowrap; padding:8px 12px; }
   table.hist th { text-align:center; }
@@ -105,12 +117,34 @@
   table.hist .toggle { font-size:12px; color:var(--accent); cursor:pointer; user-select:none; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:transparent; }
   table.hist .toggle:hover { border-color:var(--accent); }
   table.hist tr.detail td { background:var(--soft); border-bottom:1px solid var(--line); padding:16px; }
-  .hd { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
-  .hd .box { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:var(--card); }
-  .hd .box b { display:block; margin-bottom:4px; }
-  .hd .box .sub { color:var(--muted); font-size:12px; }
-  .hd table { margin-top:8px; font-size:12.5px; }
-  .hd th, .hd td { padding:4px 6px; border-bottom:none; }
+  .diff li { margin:2px 0; }
+  table.hist th, table.hist td { white-space:nowrap; padding:8px 12px; }
+  table.hist th { text-align:center; }
+  table.hist td.num { text-align:center; }
+  table.hist thead tr:first-child th { border-bottom:none; padding-bottom:2px; }
+  table.hist thead tr:last-child th { padding-top:0; color:var(--muted); font-weight:500; }
+  table.hist .diffcol { text-align:left !important; white-space:normal !important; min-width:260px; }
+  table.hist .difflist { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .card table + .note, .card .note + table { margin-top:12px; }
+  .card > .note:last-child { margin-top:12px; }
+  .nw { white-space:nowrap; }
+  table.hist .toggle { font-size:12px; color:var(--accent); cursor:pointer; user-select:none; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:transparent; }
+  table.hist .toggle:hover { border-color:var(--accent); }
+  table.hist tr.detail td { background:var(--soft); border-bottom:1px solid var(--line); padding:16px; }
+  .diff li { margin:2px 0; }
+  table.hist th, table.hist td { white-space:nowrap; padding:8px 12px; }
+  table.hist th { text-align:center; }
+  table.hist td.num { text-align:center; }
+  table.hist thead tr:first-child th { border-bottom:none; padding-bottom:2px; }
+  table.hist thead tr:last-child th { padding-top:0; color:var(--muted); font-weight:500; }
+  table.hist .diffcol { text-align:left !important; white-space:normal !important; min-width:260px; }
+  table.hist .difflist { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .card table + .note, .card .note + table { margin-top:12px; }
+  .card > .note:last-child { margin-top:12px; }
+  .nw { white-space:nowrap; }
+  table.hist .toggle { font-size:12px; color:var(--accent); cursor:pointer; user-select:none; padding:2px 8px; border-radius:6px; border:1px solid var(--line); background:transparent; }
+  table.hist .toggle:hover { border-color:var(--accent); }
+  table.hist tr.detail td { background:var(--soft); border-bottom:1px solid var(--line); padding:16px; }
 </style>
 </head>
 <body>
@@ -340,12 +374,18 @@
       if (k === "jimeng") return { ultra: "超级会员年卡", maestro: "进阶会员年卡", max: "Max 会员年卡", pro: "高级会员年卡", standard: "标准会员年卡" }[raw] || raw;
       if (k === "kling") return { s4vip: "最高档会员连续包年", ssvip: "SSSVIP 会员年卡", svip: "铂金会员年卡", vip: "黄金会员年卡" }[raw.replace("-subscription-yearly", "").replace("-yearly", "")] || raw;
       return raw; };
-    const detail = (r, i) => {   // 展开后：各平台当时的套餐价格、年积分、积分单价、加赠与模型积分消耗
-      const boxes = PLATFORMS.map(([k, n]) => { const p = (r.platforms || {})[k]; if (!p) return ""; const unit = UNIT[k];
-        const ms = Object.entries(p.models || {}).map(([m, v]) => `<tr><th style="text-align:left">${esc(mlabel(m))}</th><td class="num">${v.credits_per_sec == null ? "—" : fmt(v.credits_per_sec, Number.isInteger(v.credits_per_sec) ? 0 : 1)} ${unit}/秒</td><td class="num">${v.yuan_per_sec == null ? "—" : fmt(v.yuan_per_sec) + " 元/秒"}</td></tr>`).join("");
-        const b = p.bonus || {}; const bonus = k === "workrally" ? (b.note || "") : [b.gift_months ? `加送 ${b.gift_months} 个月` : "", b.bonus_first_present ? `首3月 +${fmtInt(b.bonus_first_per_month)}/月` : "", b.bonus_after_present ? `第4月起 +${fmtInt(b.bonus_after_per_month)}/月` : "", b.gift_power_present ? `首3月 +${fmtInt(b.gift_power_per_month)}×${b.gift_power_periods}期` : ""].filter(Boolean).join("；") || "无额外赠送";
-        return `<div class="box"><b>${esc(n)} · ${esc(dispPlan(k, p))}</b><div class="sub">年总价 ${p.price == null ? "—" : fmtInt(p.price) + " 元"} · 年${unit} ${p.credits == null ? "—（按「低至」单价计）" : fmtInt(p.credits)} · ${unit}单价 ${p.yuan_per_credit == null ? "—" : fmt(p.yuan_per_credit, 4)} 元<br>加赠：${esc(bonus)}</div>${ms ? `<table><thead><tr><th style="text-align:left">模型</th><th>积分消耗</th><th>价格</th></tr></thead><tbody>${ms}</tbody></table>` : ""}</div>`; }).join("");
-      return `<tr class="detail" data-for="${i}"><td colspan="${3 + groups.reduce((a, g) => a + g.cols.length, 0) + 1}"><div class="hd">${boxes || '<span class="note">这条记录没有保存套餐明细</span>'}</div></td></tr>`;
+    const detail = (r, i) => {   // 展开后：两张统一格式的明细表（套餐价格 / 模型积分消耗）
+      const ps = PLATFORMS.map(([k, n]) => [k, n, (r.platforms || {})[k]]).filter(([, , p]) => p);
+      const bonusOf = (k, b) => { b = b || {}; if (k === "workrally") return b.note || "—";
+        const parts = [b.gift_months ? `加送 ${b.gift_months} 个月` : "", b.bonus_first_present ? `首3月 +${fmtInt(b.bonus_first_per_month)}/月` : "", b.bonus_after_present ? `第4月起 +${fmtInt(b.bonus_after_per_month)}/月` : "", b.gift_power_present ? `首3月 +${fmtInt(b.gift_power_per_month)}×${b.gift_power_periods}期` : ""].filter(Boolean);
+        return parts.length ? parts.join("；") : "无额外赠送"; };
+      const planRows = ps.map(([k, n, p]) => `<tr><td>${esc(n)}</td><td class="wrap">${esc(dispPlan(k, p))}</td><td class="num">${p.price == null ? "—" : fmtInt(p.price) + " 元"}</td><td class="num">${p.credits == null ? '<span class="muted">—（按「低至」价计）</span>' : fmtInt(p.credits)}</td><td class="num">${p.yuan_per_credit == null ? "—" : fmt(p.yuan_per_credit, 4)}</td><td class="wrap muted">${esc(bonusOf(k, p.bonus))}</td></tr>`).join("");
+      const modelRows = ps.flatMap(([k, n, p]) => Object.entries(p.models || {}).map(([m, v]) => `<tr><td>${esc(n)}</td><td>${esc(mlabel(m))}</td><td class="num">${v.credits_per_sec == null ? "—" : fmt(v.credits_per_sec, Number.isInteger(v.credits_per_sec) ? 0 : 1)}</td><td class="num">${v.yuan_per_sec == null ? "—" : fmt(v.yuan_per_sec)}</td></tr>`)).join("");
+      const colCount = 3 + groups.reduce((a, g) => a + g.cols.length, 0) + 1;
+      return `<tr class="detail" data-for="${i}"><td colspan="${colCount}"><div class="hd">
+        <div><p class="cap">套餐价格（年付）</p><table><thead><tr><th style="width:14%">平台</th><th style="width:30%">套餐</th><th class="num" style="width:14%">年总价</th><th class="num" style="width:16%">年总积分</th><th class="num" style="width:13%">积分单价（元）</th><th style="width:27%">加赠</th></tr></thead><tbody>${planRows || '<tr><td colspan="6" class="muted">未保存</td></tr>'}</tbody></table></div>
+        <div><p class="cap">模型积分消耗与价格（1080P）</p><table><thead><tr><th style="width:18%">平台</th><th style="width:32%">模型</th><th class="num" style="width:25%">积分消耗（积分/秒）</th><th class="num" style="width:25%">价格（元/秒）</th></tr></thead><tbody>${modelRows || '<tr><td colspan="4" class="muted">未保存</td></tr>'}</tbody></table></div>
+      </div></td></tr>`;
     };
     const t = ts => ts.length >= 16 ? ts.slice(5, 16) : ts;
     document.getElementById("history").innerHTML = rows.length ? `<table class="hist">${head}<tbody>` +
@@ -354,6 +394,8 @@
     const tb = document.getElementById("history");
     tb.querySelectorAll("tr.detail").forEach(tr => tr.style.display = "none");
     tb.querySelectorAll(".toggle").forEach(el => el.onclick = () => { const tr = tb.querySelector(`tr.detail[data-for="${el.dataset.i}"]`); const open = tr.style.display !== "none"; tr.style.display = open ? "none" : ""; el.textContent = open ? "展开" : "收起"; });
+    const fit = () => tb.querySelectorAll(".hd").forEach(el => { el.style.width = Math.max(720, tb.clientWidth - 2) + "px"; });   // 明细面板宽度 = 可视区域宽度，不随宽表拉伸
+    fit(); window.onresize = fit;
     if (rows.length) { const first = tb.querySelector(".toggle"); if (first) first.click(); }   // 默认展开最新一条
   }
 
